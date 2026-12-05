@@ -1,0 +1,183 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model SiteSetting {
+  id                            String   @id @default("default")
+  businessName                  String   @default("EduCore")
+  tagline                       String   @default("Pendampingan Belajar Digital, Tes Prediksi TOEFL & Layanan Instalasi dan Sewa LMS")
+  whatsappNumber                String   @default("6281234567890")
+  supportEmail                  String   @default("halo@educore.id")
+  bankName                      String   @default("BCA")
+  bankAccountNumber             String   @default("1234567890")
+  bankAccountName               String   @default("EduCore Digital Indonesia")
+  qrisLabel                     String   @default("QRIS EduCore Nusantara")
+  moodleTrademarkNoticeAccepted Boolean  @default(false)
+  targetLeads                   Int      @default(100)
+  targetTrials                  Int      @default(40)
+  targetPaid                    Int      @default(15)
+  targetDemos                   Int      @default(3)
+  defaultReferralCommissionPct  Int      @default(10)
+  updatedAt                     DateTime @updatedAt
+}
+
+model User {
+  id              String             @id @default(cuid())
+  name            String
+  email           String             @unique
+  phone           String?
+  passwordHash    String
+  role            String             @default("STUDENT") // ADMIN | INSTRUCTOR | PROMOTER | STUDENT
+  referralCode    String?            @unique
+  isMinor         Boolean            @default(false)
+  guardianName    String?
+  guardianPhone   String?
+  guardianConsent Boolean            @default(false)
+  createdAt       DateTime           @default(now())
+  coursesTaught   Course[]           @relation("InstructorCourses")
+  referrals       Enrollment[]       @relation("ReferrerEnrollments")
+  commissions     CommissionLedger[]
+}
+
+model Course {
+  id           String       @id @default(cuid())
+  slug         String       @unique
+  title        String
+  category     String // Akuntansi | Manajemen | Sistem Informasi | Teknik Informatika | Matematika | Bahasa Inggris | IPA | Custom
+  audience     String // Siswa | Mahasiswa | Siswa & Mahasiswa
+  description  String
+  syllabus     String // JSON array of topics
+  learningMode String // FULL_SELF_STUDY | MIX_TATAP_MAYA | FULL_TATAP_MAYA
+  priceSingle  Int
+  pricePackage Int
+  trialAvailable Boolean    @default(true)
+  livePlatform String       @default("Google Meet") // Google Meet | Zoom | BigBlueButton (Coming Soon)
+  liveLink     String?
+  lmsCourseUrl String?
+  scheduleNote String
+  instructorId String?
+  instructor   User?        @relation("InstructorCourses", fields: [instructorId], references: [id])
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  enrollments  Enrollment[]
+}
+
+model Enrollment {
+  id               String             @id @default(cuid())
+  registrationCode String             @unique
+  serviceType      String // CLASS_SINGLE | CLASS_PACKAGE | FREE_TRIAL | CUSTOM_REQUEST | TOEFL_PREDICTION
+  courseId         String?
+  course           Course?            @relation(fields: [courseId], references: [id])
+  requestedTopic   String?
+  preferredMode    String             @default("MIX_TATAP_MAYA") // FULL_SELF_STUDY | MIX_TATAP_MAYA | FULL_TATAP_MAYA
+  applicantName    String
+  applicantEmail   String
+  applicantPhone   String
+  applicantRole    String             @default("Mahasiswa") // Siswa | Mahasiswa | Umum
+  isMinor          Boolean            @default(false)
+  guardianName     String?
+  guardianPhone    String?
+  guardianConsent  Boolean            @default(false)
+  antiJokiAgreed   Boolean            @default(true)
+  privacyAgreed    Boolean            @default(true)
+  referralCodeUsed String?
+  referrerId       String?
+  referrer         User?              @relation("ReferrerEnrollments", fields: [referrerId], references: [id])
+  amountDue        Int                @default(0)
+  paymentMethod    String             @default("TRANSFER") // TRANSFER | QRIS | FREE_TRIAL
+  paymentProofNote String?
+  paymentStatus    String             @default("PENDING_PAYMENT") // FREE | PENDING_PAYMENT | WAITING_VERIFICATION | VERIFIED | REJECTED
+  verifiedAt       DateTime?
+  adminNotes       String?
+  createdAt        DateTime           @default(now())
+  commissions      CommissionLedger[]
+}
+
+model LmsPackage {
+  id            String            @id @default(cuid())
+  code          String            @unique
+  name          String
+  serviceModel  String // INSTALL_PROJECT | RENT_MONTHLY | RENT_YEARLY
+  maxUsers      Int
+  price         Int
+  features      String // JSON array of strings
+  isRecommended Boolean           @default(false)
+  isActive      Boolean           @default(true)
+  leads         InstitutionLead[]
+}
+
+model InstitutionLead {
+  id                String      @id @default(cuid())
+  institutionName   String
+  institutionType   String // Sekolah | Kampus | Lembaga Kursus
+  contactName       String
+  contactEmail      String
+  contactPhone      String
+  estimatedUsers    Int         @default(100)
+  serviceModel      String // DEMO | INSTALL_PROJECT | RENT_MONTHLY | RENT_YEARLY
+  packageId         String?
+  package           LmsPackage? @relation(fields: [packageId], references: [id])
+  domainRequested   String?
+  dbNameIsolated    String?
+  lmsVersion        String      @default("5.3.2 LTS")
+  stage             String      @default("LEAD") // LEAD | DEMO_SCHEDULED | PILOT_PROJECT | ACTIVE_TENANT | HANDOVER_DONE
+  paymentStatus     String      @default("UNPAID") // UNPAID | WAITING_VERIFICATION | VERIFIED
+  lastBackupAt      DateTime?
+  lastRestoreTestAt DateTime?
+  twoFactorEnabled  Boolean     @default(true)
+  httpsEnabled      Boolean     @default(true)
+  notes             String?
+  createdAt         DateTime    @default(now())
+}
+
+model ToeflAttempt {
+  id               String   @id @default(cuid())
+  certificateCode  String   @unique
+  participantName  String
+  participantEmail String
+  enrollmentCode   String?
+  listeningCorrect Int
+  structureCorrect Int
+  readingCorrect   Int
+  listeningScore   Int
+  structureScore   Int
+  readingScore     Int
+  totalScore       Int
+  completedAt      DateTime @default(now())
+}
+
+model ContentPlan {
+  id             String   @id @default(cuid())
+  weekLabel      String
+  category       String // TIPS_BELAJAR | CUPLIKAN_KELAS | SOAL_LATIHAN | AJAKAN_DAFTAR
+  title          String
+  channel        String // Threads | Instagram | TikTok | WhatsApp | Email
+  status         String   @default("PLANNED") // PLANNED | PUBLISHED
+  leadsGenerated Int      @default(0)
+  createdAt      DateTime @default(now())
+}
+
+model RoadmapMilestone {
+  id           String  @id @default(cuid())
+  track        String // TECHNICAL | MARKETING
+  period       String
+  title        String
+  doneCriteria String
+  isDone       Boolean @default(false)
+}
+
+model CommissionLedger {
+  id           String     @id @default(cuid())
+  promoterId   String
+  promoter     User       @relation(fields: [promoterId], references: [id])
+  enrollmentId String
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id])
+  amount       Int
+  status       String     @default("PENDING") // PENDING | PAID
+  createdAt    DateTime   @default(now())
+}

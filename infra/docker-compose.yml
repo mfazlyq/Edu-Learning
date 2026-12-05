@@ -1,0 +1,96 @@
+# Infrastruktur LMS Moodle 5.3 LTS (POV Software Engineer)
+# Sesuai Ringkasan.pdf:
+# - VPS Linux, Nginx, PHP-FPM (PHP 8.3/8.4 64-bit, sodium, max_input_vars=5000)
+# - PostgreSQL 17
+# - Moodle 5.3.x LTS (5.3.2), cron tiap menit
+# - HTTPS, firewall, akun admin 2FA
+# - Klien sewa: instalasi dan database terpisah per lembaga
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: lms-postgres-17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${MOODLE_DB_NAME:-moodle_core}
+      POSTGRES_USER: ${MOODLE_DB_USER:-moodle_admin}
+      POSTGRES_PASSWORD: ${MOODLE_DB_PASSWORD:-ChangeMeStrongPassword2026!}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./backups:/backups
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MOODLE_DB_USER:-moodle_admin} -d ${MOODLE_DB_NAME:-moodle_core}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  php-fpm:
+    build:
+      context: .
+      dockerfile: Dockerfile.php
+    container_name: lms-php84-fpm
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - moodle_html:/var/www/html
+      - moodle_data:/var/www/moodledata
+      - ./moodle-src:/mnt/moodle-src:ro
+      - ./php.ini:/usr/local/etc/php/conf.d/99-moodle53.ini:ro
+      - ./scripts/init-moodle.sh:/usr/local/bin/init-moodle.sh:ro
+    environment:
+      MOODLE_DOCKER_DBTYPE: pgsql
+      MOODLE_DOCKER_DBHOST: postgres
+      MOODLE_DOCKER_DBNAME: ${MOODLE_DB_NAME:-moodle_core}
+      MOODLE_DOCKER_DBUSER: ${MOODLE_DB_USER:-moodle_admin}
+      MOODLE_DOCKER_DBPASS: ${MOODLE_DB_PASSWORD:-ChangeMeStrongPassword2026!}
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: lms-nginx
+    restart: unless-stopped
+    depends_on:
+      - php-fpm
+    ports:
+      - "8080:80"
+      - "8443:443"
+    volumes:
+      - moodle_html:/var/www/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+
+  cron:
+    build:
+      context: .
+      dockerfile: Dockerfile.php
+    container_name: lms-cron
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - moodle_html:/var/www/html
+      - moodle_data:/var/www/moodledata
+      - ./moodle-src:/mnt/moodle-src:ro
+      - ./php.ini:/usr/local/etc/php/conf.d/99-moodle53.ini:ro
+      - ./scripts/init-moodle.sh:/usr/local/bin/init-moodle.sh:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        echo "Starting Moodle 5.3.x cron runner (every 60 seconds)..."
+        while true; do
+          if [ -f /var/www/html/admin/cli/cron.php ] && [ -f /var/www/html/config.php ]; then
+            php /var/www/html/admin/cli/cron.php || true
+          else
+            echo "[cron] Menunggu instalasi Moodle 5.3.x selesai..."
+          fi
+          sleep 60
+        done
+
+volumes:
+  pgdata:
+  moodle_html:
+  moodle_data:

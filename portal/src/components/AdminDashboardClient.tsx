@@ -1,0 +1,1104 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import {
+  CONTENT_CATEGORY_LABELS,
+  INSTITUTION_STAGE_LABELS,
+  PAYMENT_STATUS_LABELS,
+  SERVICE_TYPE_LABELS,
+  formatDateId,
+  formatRupiah,
+} from "@/lib/constants";
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  Database,
+  DollarSign,
+  HardDrive,
+  Megaphone,
+  Plus,
+  RefreshCw,
+  Server,
+  Settings,
+  ShieldCheck,
+  Users,
+} from "lucide-react";
+
+interface OverviewData {
+  setting: {
+    id: string;
+    businessName: string;
+    tagline: string;
+    whatsappNumber: string;
+    supportEmail: string;
+    bankName: string;
+    bankAccountNumber: string;
+    bankAccountName: string;
+    qrisLabel: string;
+    moodleTrademarkNoticeAccepted: boolean;
+    targetLeads: number;
+    targetTrials: number;
+    targetPaid: number;
+    targetDemos: number;
+    defaultReferralCommissionPct: number;
+  };
+  kpi: {
+    totalLeads: number;
+    totalTrials: number;
+    totalPaid: number;
+    totalDemos: number;
+    totalRevenue: number;
+  };
+  courses: Array<{
+    id: string;
+    title: string;
+    category: string;
+    audience: string;
+    learningMode: string;
+    priceSingle: number;
+    pricePackage: number;
+    livePlatform: string;
+    scheduleNote: string;
+    isActive: boolean;
+    instructor: { id: string; name: string } | null;
+  }>;
+  enrollments: Array<{
+    id: string;
+    registrationCode: string;
+    serviceType: string;
+    preferredMode: string;
+    applicantName: string;
+    applicantEmail: string;
+    applicantPhone: string;
+    applicantRole: string;
+    isMinor: boolean;
+    guardianName: string | null;
+    guardianConsent: boolean;
+    referralCodeUsed: string | null;
+    amountDue: number;
+    paymentMethod: string;
+    paymentProofNote: string | null;
+    paymentStatus: string;
+    adminNotes: string | null;
+    createdAt: string;
+    course: { id: string; title: string; category: string } | null;
+    referrer: { id: string; name: string; referralCode: string | null } | null;
+  }>;
+  institutionLeads: Array<{
+    id: string;
+    institutionName: string;
+    institutionType: string;
+    contactName: string;
+    contactEmail: string;
+    contactPhone: string;
+    estimatedUsers: number;
+    serviceModel: string;
+    domainRequested: string | null;
+    dbNameIsolated: string | null;
+    lmsVersion: string;
+    stage: string;
+    paymentStatus: string;
+    lastBackupAt: string | null;
+    lastRestoreTestAt: string | null;
+    twoFactorEnabled: boolean;
+    httpsEnabled: boolean;
+    notes: string | null;
+  }>;
+  contentPlans: Array<{
+    id: string;
+    weekLabel: string;
+    category: string;
+    title: string;
+    channel: string;
+    status: string;
+    leadsGenerated: number;
+  }>;
+  milestones: Array<{
+    id: string;
+    track: string;
+    period: string;
+    title: string;
+    doneCriteria: string;
+    isDone: boolean;
+  }>;
+  commissions: Array<{
+    id: string;
+    amount: number;
+    status: string;
+    createdAt: string;
+    promoter: { name: string; referralCode: string | null };
+    enrollment: {
+      registrationCode: string;
+      applicantName: string;
+      amountDue: number;
+    };
+  }>;
+  instructors: Array<{ id: string; name: string; email: string }>;
+}
+
+type TabKey =
+  | "ENROLLMENTS"
+  | "LMS"
+  | "COURSES"
+  | "MARKETING"
+  | "SETTINGS";
+
+export default function AdminDashboardClient() {
+  const [data, setData] = useState<OverviewData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState<TabKey>("ENROLLMENTS");
+  const [toast, setToast] = useState("");
+
+  // Form states
+  const [newCourseTitle, setNewCourseTitle] = useState("");
+  const [newCourseCat, setNewCourseCat] = useState("Matematika");
+  const [newCourseDesc, setNewCourseDesc] = useState("");
+  const [newCourseSingle, setNewCourseSingle] = useState("120000");
+  const [newCoursePackage, setNewCoursePackage] = useState("390000");
+
+  const [newContentWeek, setNewContentWeek] = useState("Minggu 2 (14–20 Des 2026)");
+  const [newContentCat, setNewContentCat] = useState("TIPS_BELAJAR");
+  const [newContentTitle, setNewContentTitle] = useState("");
+  const [newContentChannel, setNewContentChannel] = useState("Threads");
+
+  const [settingsDraft, setSettingsDraft] = useState<OverviewData["setting"] | null>(
+    null
+  );
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/overview");
+      if (res.ok) {
+        const json = (await res.json()) as OverviewData;
+        setData(json);
+        setSettingsDraft(json.setting);
+      }
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  function notify(msg: string) {
+    setToast(msg);
+    setTimeout(() => setToast(""), 3500);
+  }
+
+  async function updateEnrollmentStatus(id: string, paymentStatus: string) {
+    const res = await fetch(`/api/enrollments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        paymentStatus,
+        adminNotes:
+          paymentStatus === "VERIFIED"
+            ? "Diverifikasi admin — akses aktif."
+            : "Perlu konfirmasi ulang bukti bayar.",
+      }),
+    });
+    if (res.ok) {
+      notify(`Status pendaftaran diperbarui menjadi ${paymentStatus}.`);
+      loadData();
+    }
+  }
+
+  async function updateLead(
+    id: string,
+    payload: Record<string, string | boolean>
+  ) {
+    const res = await fetch(`/api/lms/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.ok) {
+      notify("Data klien LMS diperbarui.");
+      loadData();
+    }
+  }
+
+  async function handleAddCourse(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/courses", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: newCourseTitle,
+        category: newCourseCat,
+        description: newCourseDesc,
+        priceSingle: Number(newCourseSingle),
+        pricePackage: Number(newCoursePackage),
+      }),
+    });
+    if (res.ok) {
+      setNewCourseTitle("");
+      setNewCourseDesc("");
+      notify("Kelas baru berhasil ditambahkan.");
+      loadData();
+    }
+  }
+
+  async function handleAddContent(e: React.FormEvent) {
+    e.preventDefault();
+    const res = await fetch("/api/admin/content", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        weekLabel: newContentWeek,
+        category: newContentCat,
+        title: newContentTitle,
+        channel: newContentChannel,
+      }),
+    });
+    if (res.ok) {
+      setNewContentTitle("");
+      notify("Rencana konten mingguan ditambahkan.");
+      loadData();
+    }
+  }
+
+  async function toggleContentStatus(id: string, current: string) {
+    const next = current === "PUBLISHED" ? "PLANNED" : "PUBLISHED";
+    const res = await fetch("/api/admin/content", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status: next }),
+    });
+    if (res.ok) {
+      loadData();
+    }
+  }
+
+  async function toggleMilestone(id: string, isDone: boolean) {
+    const res = await fetch("/api/admin/roadmap", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, isDone }),
+    });
+    if (res.ok) {
+      loadData();
+    }
+  }
+
+  async function markCommissionPaid(id: string) {
+    const res = await fetch("/api/admin/commissions", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id, status: "PAID" }),
+    });
+    if (res.ok) {
+      notify("Komisi referral ditandai sudah dibayar.");
+      loadData();
+    }
+  }
+
+  async function handleSaveSettings(e: React.FormEvent) {
+    e.preventDefault();
+    if (!settingsDraft) return;
+    const res = await fetch("/api/admin/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settingsDraft),
+    });
+    if (res.ok) {
+      notify("Pengaturan bisnis disimpan.");
+      loadData();
+    }
+  }
+
+  if (loading || !data) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-12 text-sm text-slate-500">
+        Memuat dashboard operasional...
+      </div>
+    );
+  }
+
+  const kpiCards = [
+    {
+      label: "Calon Peserta Menghubungi",
+      value: data.kpi.totalLeads,
+      target: data.setting.targetLeads,
+      icon: Users,
+      color: "text-blue-600",
+    },
+    {
+      label: "Peserta Kelas Percobaan",
+      value: data.kpi.totalTrials,
+      target: data.setting.targetTrials,
+      icon: ClipboardCheck,
+      color: "text-emerald-600",
+    },
+    {
+      label: "Peserta Berbayar (Terverifikasi)",
+      value: data.kpi.totalPaid,
+      target: data.setting.targetPaid,
+      icon: DollarSign,
+      color: "text-purple-600",
+    },
+    {
+      label: "Demo Sekolah / Kampus",
+      value: data.kpi.totalDemos,
+      target: data.setting.targetDemos,
+      icon: Server,
+      color: "text-amber-600",
+    },
+  ];
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl">
+            Dashboard Admin — {data.setting.businessName}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Pemantauan target 8 minggu pertama, verifikasi pembayaran manual,
+            manajemen klien LMS terisolasi, konten mingguan, dan kepatuhan.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-right">
+            <span className="block text-[11px] font-medium text-emerald-700">
+              Pendapatan Terverifikasi
+            </span>
+            <span className="text-base font-extrabold text-emerald-900">
+              {formatRupiah(data.kpi.totalRevenue)}
+            </span>
+          </div>
+          <button
+            onClick={loadData}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <RefreshCw className="h-4 w-4" /> Refresh
+          </button>
+        </div>
+      </div>
+
+      {toast && (
+        <div className="mt-4 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900">
+          {toast}
+        </div>
+      )}
+
+      {/* KPI Cards */}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {kpiCards.map((k) => {
+          const Icon = k.icon;
+          const pct = Math.min(100, Math.round((k.value / (k.target || 1)) * 100));
+          return (
+            <div
+              key={k.label}
+              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-500">
+                  {k.label}
+                </span>
+                <Icon className={`h-5 w-5 ${k.color}`} />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-3xl font-extrabold text-slate-900">
+                  {k.value}
+                </span>
+                <span className="text-xs text-slate-500">
+                  / target {k.target} ({pct}%)
+                </span>
+              </div>
+              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full bg-brand-600"
+                  style={{ width: `${pct}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Tabs */}
+      <div className="mt-8 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        {[
+          { key: "ENROLLMENTS", label: "Verifikasi Pembayaran & Peserta" },
+          { key: "LMS", label: "Klien LMS & Backup/Restore" },
+          { key: "COURSES", label: "Kelas Online" },
+          { key: "MARKETING", label: "Konten Mingguan & Roadmap" },
+          { key: "SETTINGS", label: "Komisi & Pengaturan Bisnis" },
+        ].map((t) => (
+          <button
+            key={t.key}
+            onClick={() => setTab(t.key as TabKey)}
+            className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+              tab === t.key
+                ? "bg-slate-900 text-white"
+                : "bg-white text-slate-600 hover:bg-slate-100"
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {/* TAB 1: ENROLLMENTS */}
+      {tab === "ENROLLMENTS" && (
+        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-bold text-slate-900">
+            Daftar Pendaftaran & Verifikasi Transfer / QRIS Manual
+          </h2>
+          <table className="mt-4 min-w-full divide-y divide-slate-200 text-left text-xs">
+            <thead className="bg-slate-50 text-slate-600">
+              <tr>
+                <th className="px-3 py-2.5">Kode / Tanggal</th>
+                <th className="px-3 py-2.5">Peserta</th>
+                <th className="px-3 py-2.5">Layanan & Kelas</th>
+                <th className="px-3 py-2.5">Tagihan & Bukti</th>
+                <th className="px-3 py-2.5">Status</th>
+                <th className="px-3 py-2.5">Aksi</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {data.enrollments.map((en) => {
+                const st = PAYMENT_STATUS_LABELS[en.paymentStatus] || {
+                  label: en.paymentStatus,
+                  color: "bg-slate-100 text-slate-700",
+                };
+                return (
+                  <tr key={en.id} className="align-top">
+                    <td className="px-3 py-3">
+                      <span className="block font-mono font-bold text-slate-900">
+                        {en.registrationCode}
+                      </span>
+                      <span className="text-[11px] text-slate-500">
+                        {formatDateId(en.createdAt)}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="block font-bold text-slate-900">
+                        {en.applicantName} ({en.applicantRole})
+                      </span>
+                      <span className="block text-slate-500">
+                        {en.applicantPhone} · {en.applicantEmail}
+                      </span>
+                      {en.isMinor && (
+                        <span className="mt-1 inline-block rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
+                          Di bawah umur · Wali: {en.guardianName}{" "}
+                          {en.guardianConsent ? "(Setuju)" : "(Belum)"}
+                        </span>
+                      )}
+                      {en.referralCodeUsed && (
+                        <span className="mt-1 ml-1 inline-block rounded bg-purple-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-purple-800">
+                          Ref: {en.referralCodeUsed}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="block font-semibold text-slate-800">
+                        {SERVICE_TYPE_LABELS[en.serviceType] || en.serviceType}
+                      </span>
+                      <span className="text-slate-600">
+                        {en.course?.title || "-"}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      <span className="block font-bold text-slate-900">
+                        {en.amountDue === 0
+                          ? "GRATIS"
+                          : formatRupiah(en.amountDue)}
+                      </span>
+                      <span className="block text-[11px] text-slate-500">
+                        Metode: {en.paymentMethod}
+                      </span>
+                      {en.paymentProofNote && (
+                        <span className="mt-1 block rounded bg-slate-50 p-1.5 text-[11px] text-slate-700">
+                          Bukti: {en.paymentProofNote}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-3">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-1 text-[11px] font-bold ${st.color}`}
+                      >
+                        {st.label}
+                      </span>
+                    </td>
+                    <td className="px-3 py-3">
+                      {en.amountDue > 0 && (
+                        <div className="flex flex-col gap-1.5">
+                          {en.paymentStatus !== "VERIFIED" && (
+                            <button
+                              onClick={() =>
+                                updateEnrollmentStatus(en.id, "VERIFIED")
+                              }
+                              className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                            >
+                              Verifikasi
+                            </button>
+                          )}
+                          {en.paymentStatus !== "REJECTED" && (
+                            <button
+                              onClick={() =>
+                                updateEnrollmentStatus(en.id, "REJECTED")
+                              }
+                              className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+                            >
+                              Tolak
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {/* TAB 2: LMS TENANTS */}
+      {tab === "LMS" && (
+        <div className="mt-6 space-y-4">
+          {data.institutionLeads.map((lead) => {
+            const slug = (lead.dbNameIsolated || "tenant").replace("moodle_", "");
+            const domain = lead.domainRequested || `lms.${slug}.sch.id`;
+            return (
+              <div
+                key={lead.id}
+                className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <span className="rounded bg-brand-50 px-2 py-0.5 text-[11px] font-bold text-brand-700">
+                      {lead.institutionType} · {lead.serviceModel}
+                    </span>
+                    <h3 className="mt-1 text-lg font-bold text-slate-900">
+                      {lead.institutionName}
+                    </h3>
+                    <p className="text-xs text-slate-600">
+                      PIC: {lead.contactName} ({lead.contactPhone} /{" "}
+                      {lead.contactEmail}) · Estimasi: {lead.estimatedUsers}{" "}
+                      pengguna
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={lead.stage}
+                      onChange={(e) =>
+                        updateLead(lead.id, { stage: e.target.value })
+                      }
+                      className="rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold"
+                    >
+                      {Object.entries(INSTITUTION_STAGE_LABELS).map(
+                        ([val, label]) => (
+                          <option key={val} value={val}>
+                            {label}
+                          </option>
+                        )
+                      )}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="mt-4 grid gap-3 rounded-xl bg-slate-50 p-4 text-xs sm:grid-cols-3">
+                  <div>
+                    <span className="flex items-center gap-1 font-semibold text-slate-700">
+                      <Database className="h-3.5 w-3.5 text-brand-600" />{" "}
+                      Database Terisolasi
+                    </span>
+                    <p className="mt-1 font-mono text-slate-900">
+                      {lead.dbNameIsolated} (Moodle {lead.lmsVersion})
+                    </p>
+                  </div>
+                  <div>
+                    <span className="flex items-center gap-1 font-semibold text-slate-700">
+                      <HardDrive className="h-3.5 w-3.5 text-emerald-600" />{" "}
+                      Backup Harian & Uji Pemulihan
+                    </span>
+                    <p className="mt-1 text-slate-600">
+                      Backup: {formatDateId(lead.lastBackupAt)}
+                      <br />
+                      Restore Drill: {formatDateId(lead.lastRestoreTestAt)}
+                    </p>
+                  </div>
+                  <div>
+                    <span className="flex items-center gap-1 font-semibold text-slate-700">
+                      <ShieldCheck className="h-3.5 w-3.5 text-purple-600" />{" "}
+                      Keamanan (HTTPS & 2FA)
+                    </span>
+                    <p className="mt-1 text-slate-600">
+                      HTTPS: {lead.httpsEnabled ? "Aktif" : "Belum"} · 2FA
+                      Admin: {lead.twoFactorEnabled ? "Aktif" : "Belum"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-3 rounded-lg bg-slate-900 px-3.5 py-2 font-mono text-[11px] text-slate-200">
+                  ./infra/scripts/provision-tenant.sh {slug} {domain}
+                </div>
+
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <button
+                    onClick={() => updateLead(lead.id, { markBackupNow: true })}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Catat Backup Hari Ini
+                  </button>
+                  <button
+                    onClick={() =>
+                      updateLead(lead.id, { markRestoreTestNow: true })
+                    }
+                    className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+                  >
+                    Catat Uji Pemulihan Bulanan
+                  </button>
+                  <button
+                    onClick={() =>
+                      updateLead(lead.id, {
+                        twoFactorEnabled: !lead.twoFactorEnabled,
+                      })
+                    }
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    Toggle 2FA
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* TAB 3: COURSES */}
+      {tab === "COURSES" && (
+        <div className="mt-6 grid gap-6 lg:grid-cols-3">
+          <form
+            onSubmit={handleAddCourse}
+            className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+          >
+            <h3 className="flex items-center gap-1.5 text-base font-bold text-slate-900">
+              <Plus className="h-4 w-4 text-brand-600" /> Tambah Kelas Baru
+            </h3>
+            <input
+              type="text"
+              required
+              value={newCourseTitle}
+              onChange={(e) => setNewCourseTitle(e.target.value)}
+              placeholder="Judul kelas"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            />
+            <select
+              value={newCourseCat}
+              onChange={(e) => setNewCourseCat(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            >
+              <option value="Akuntansi">Akuntansi</option>
+              <option value="Manajemen">Manajemen</option>
+              <option value="Sistem Informasi">Sistem Informasi</option>
+              <option value="Teknik Informatika">Teknik Informatika</option>
+              <option value="Matematika">Matematika</option>
+              <option value="Bahasa Inggris">Bahasa Inggris</option>
+              <option value="IPA">IPA</option>
+            </select>
+            <textarea
+              rows={3}
+              required
+              value={newCourseDesc}
+              onChange={(e) => setNewCourseDesc(e.target.value)}
+              placeholder="Deskripsi singkat materi"
+              className="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                type="number"
+                value={newCourseSingle}
+                onChange={(e) => setNewCourseSingle(e.target.value)}
+                placeholder="Harga satuan"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+              />
+              <input
+                type="number"
+                value={newCoursePackage}
+                onChange={(e) => setNewCoursePackage(e.target.value)}
+                placeholder="Harga paket"
+                className="rounded-xl border border-slate-300 px-3 py-2 text-xs"
+              />
+            </div>
+            <button
+              type="submit"
+              className="w-full rounded-xl bg-brand-600 py-2.5 text-xs font-bold text-white hover:bg-brand-700"
+            >
+              Simpan Kelas
+            </button>
+          </form>
+
+          <div className="space-y-3 lg:col-span-2">
+            {data.courses.map((c) => (
+              <div
+                key={c.id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+              >
+                <div>
+                  <span className="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                    {c.category}
+                  </span>
+                  <h4 className="mt-1 text-sm font-bold text-slate-900">
+                    {c.title}
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    {c.scheduleNote} · Pengajar: {c.instructor?.name || "-"}
+                  </p>
+                </div>
+                <div className="text-right text-xs">
+                  <p className="font-bold text-slate-900">
+                    {formatRupiah(c.priceSingle)} / {formatRupiah(c.pricePackage)}
+                  </p>
+                  <p className="text-slate-500">{c.livePlatform}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: MARKETING & ROADMAP */}
+      {tab === "MARKETING" && (
+        <div className="mt-6 grid gap-8 lg:grid-cols-2">
+          {/* Content Plan */}
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <Megaphone className="h-5 w-5 text-brand-600" /> Jadwal Konten
+              Mingguan (2 Tips, 1 Cuplikan, 1 Soal, 1 Ajakan)
+            </h2>
+
+            <form onSubmit={handleAddContent} className="grid gap-2 sm:grid-cols-2">
+              <input
+                type="text"
+                value={newContentWeek}
+                onChange={(e) => setNewContentWeek(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              />
+              <select
+                value={newContentCat}
+                onChange={(e) => setNewContentCat(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              >
+                {Object.entries(CONTENT_CATEGORY_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="text"
+                required
+                value={newContentTitle}
+                onChange={(e) => setNewContentTitle(e.target.value)}
+                placeholder="Judul konten mingguan"
+                className="sm:col-span-2 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              />
+              <select
+                value={newContentChannel}
+                onChange={(e) => setNewContentChannel(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-xs"
+              >
+                <option value="Threads">Threads</option>
+                <option value="Instagram">Instagram</option>
+                <option value="TikTok">TikTok</option>
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Email">Email</option>
+              </select>
+              <button
+                type="submit"
+                className="rounded-lg bg-brand-600 py-2 text-xs font-bold text-white hover:bg-brand-700"
+              >
+                Tambah Konten
+              </button>
+            </form>
+
+            <div className="space-y-2">
+              {data.contentPlans.map((cp) => (
+                <div
+                  key={cp.id}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 text-xs"
+                >
+                  <div>
+                    <span className="font-semibold text-brand-700">
+                      [{cp.channel}] {CONTENT_CATEGORY_LABELS[cp.category] || cp.category}
+                    </span>
+                    <p className="font-bold text-slate-900">{cp.title}</p>
+                    <p className="text-[11px] text-slate-500">{cp.weekLabel}</p>
+                  </div>
+                  <button
+                    onClick={() => toggleContentStatus(cp.id, cp.status)}
+                    className={`shrink-0 rounded-full px-3 py-1 font-bold ${
+                      cp.status === "PUBLISHED"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-slate-100 text-slate-700"
+                    }`}
+                  >
+                    {cp.status}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Roadmap Milestones */}
+          <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <CheckCircle2 className="h-5 w-5 text-emerald-600" /> Roadmap
+              Teknis & Marketing (7 Des 2026 – 31 Jan 2027)
+            </h2>
+            <div className="space-y-2.5">
+              {data.milestones.map((m) => (
+                <label
+                  key={m.id}
+                  className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-3.5 text-xs hover:bg-slate-50"
+                >
+                  <input
+                    type="checkbox"
+                    checked={m.isDone}
+                    onChange={(e) => toggleMilestone(m.id, e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300"
+                  />
+                  <div>
+                    <span
+                      className={`inline-block rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        m.track === "TECHNICAL"
+                          ? "bg-blue-100 text-blue-800"
+                          : "bg-purple-100 text-purple-800"
+                      }`}
+                    >
+                      {m.track} · {m.period}
+                    </span>
+                    <p
+                      className={`mt-1 font-bold ${
+                        m.isDone
+                          ? "text-slate-400 line-through"
+                          : "text-slate-900"
+                      }`}
+                    >
+                      {m.title}
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Selesai jika: {m.doneCriteria}
+                    </p>
+                  </div>
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: COMMISSIONS & SETTINGS */}
+      {tab === "SETTINGS" && settingsDraft && (
+        <div className="mt-6 grid gap-8 lg:grid-cols-2">
+          {/* Settings Form */}
+          <form
+            onSubmit={handleSaveSettings}
+            className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          >
+            <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+              <Settings className="h-5 w-5 text-brand-600" /> Pengaturan Bisnis
+              & Pembayaran
+            </h2>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Nama Usaha
+                </label>
+                <input
+                  type="text"
+                  value={settingsDraft.businessName}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      businessName: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  WhatsApp Admin
+                </label>
+                <input
+                  type="text"
+                  value={settingsDraft.whatsappNumber}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      whatsappNumber: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Nama Bank
+                </label>
+                <input
+                  type="text"
+                  value={settingsDraft.bankName}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      bankName: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Nomor Rekening
+                </label>
+                <input
+                  type="text"
+                  value={settingsDraft.bankAccountNumber}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      bankAccountNumber: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Atas Nama Rekening
+                </label>
+                <input
+                  type="text"
+                  value={settingsDraft.bankAccountName}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      bankAccountName: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Label QRIS
+                </label>
+                <input
+                  type="text"
+                  value={settingsDraft.qrisLabel}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      qrisLabel: e.target.value,
+                    })
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700">
+                  Komisi Referral (%)
+                </label>
+                <input
+                  type="number"
+                  value={settingsDraft.defaultReferralCommissionPct}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      defaultReferralCommissionPct: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+            </div>
+
+            <label className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-950">
+              <input
+                type="checkbox"
+                checked={settingsDraft.moodleTrademarkNoticeAccepted}
+                onChange={(e) =>
+                  setSettingsDraft({
+                    ...settingsDraft,
+                    moodleTrademarkNoticeAccepted: e.target.checked,
+                  })
+                }
+                className="mt-0.5 h-4 w-4 rounded"
+              />
+              <span>
+                Kepatuhan Merek Dagang: Promosikan sebagai &ldquo;Layanan
+                Instalasi dan Sewa LMS&rdquo; sebelum memperoleh izin tertulis
+                atau kemitraan resmi merek Moodle.
+              </span>
+            </label>
+
+            <button
+              type="submit"
+              className="rounded-xl bg-brand-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-brand-700"
+            >
+              Simpan Pengaturan
+            </button>
+          </form>
+
+          {/* Commissions */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-base font-bold text-slate-900">
+              Buku Besar Komisi Tim Promosi & Referral
+            </h2>
+            {data.commissions.length === 0 ? (
+              <p className="mt-3 text-xs text-slate-500">
+                Belum ada komisi referral tercatat.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {data.commissions.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold text-slate-900">
+                        {c.promoter.name} ({c.promoter.referralCode})
+                      </p>
+                      <p className="text-slate-500">
+                        Dari {c.enrollment.registrationCode} ·{" "}
+                        {c.enrollment.applicantName}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="font-bold text-slate-900">
+                        {formatRupiah(c.amount)}
+                      </span>
+                      {c.status === "PENDING" ? (
+                        <button
+                          onClick={() => markCommissionPaid(c.id)}
+                          className="rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-700"
+                        >
+                          Tandai Dibayar
+                        </button>
+                      ) : (
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 font-bold text-emerald-800">
+                          PAID
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

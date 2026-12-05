@@ -1,0 +1,27 @@
+# Dependencies & Build
+node_modules/
+portal/node_modules/
+portal/.next/
+portal/out/
+
+# Environment & Local Database
+.env
+.env*.local
+portal/.env
+portal/prisma/dev.db
+portal/prisma/dev.db-journal
+
+# Moodle 5.3 LTS Runtime, Source Clone & Tenant Data
+infra/moodle-src/
+infra/moodledata/
+infra/backups/
+infra/certs/
+infra/scripts/tenants/
+
+# Logs & OS Files
+*.log
+*.tsbuildinfo
+portal/next-env.d.ts
+npm-debug.log*
+.DS_Store
+Thumbs.db
