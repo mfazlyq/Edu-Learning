@@ -1,13 +1,45 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import {
+  generateLookupToken,
+  getCurrentUser,
+  hashLookupToken,
+  verifyLookupToken,
+} from "@/lib/auth";
+import { toPublicEnrollmentDto } from "@/lib/dto";
 import { TOEFL_PRICE_DEFAULT } from "@/lib/constants";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+} from "@/lib/rate-limit";
+import {
+  VALID_APPLICANT_ROLES,
+  VALID_LEARNING_MODES,
+  VALID_PAYMENT_METHODS,
+  VALID_SERVICE_TYPES,
+  cleanText,
+  isValidEmail,
+  normalizePhone,
+  parseJsonObject,
+} from "@/lib/validation";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const code = searchParams.get("code")?.trim().toUpperCase();
+  const token = searchParams.get("token")?.trim() || "";
 
   if (code) {
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(`enroll-lookup:${ip}`, 30, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      return rateLimitExceededResponse(limit.retryAfterSeconds);
+    }
+
+    const user = await getCurrentUser();
+    const isAdmin = user?.role === "ADMIN";
+
     const enrollment = await prisma.enrollment.findUnique({
       where: { registrationCode: code },
       include: {
@@ -20,15 +52,26 @@ export async function GET(req: Request) {
             livePlatform: true,
             liveLink: true,
             lmsCourseUrl: true,
+            moodleCourseId: true,
             scheduleNote: true,
           },
         },
       },
     });
 
-    if (!enrollment) {
+    const isOwnerByEmail =
+      Boolean(user) &&
+      Boolean(enrollment) &&
+      user!.email.toLowerCase() === enrollment!.applicantEmail.toLowerCase();
+
+    if (
+      !enrollment ||
+      (!isAdmin &&
+        !isOwnerByEmail &&
+        !verifyLookupToken(token, enrollment.lookupTokenHash))
+    ) {
       return NextResponse.json(
-        { error: "Kode pendaftaran tidak ditemukan." },
+        { error: "Pendaftaran tidak ditemukan atau token akses tidak valid." },
         { status: 404 }
       );
     }
@@ -38,7 +81,7 @@ export async function GET(req: Request) {
     });
 
     return NextResponse.json({
-      enrollment,
+      enrollment: toPublicEnrollmentDto(enrollment),
       paymentInfo: setting
         ? {
             bankName: setting.bankName,
@@ -52,7 +95,10 @@ export async function GET(req: Request) {
   }
 
   const user = await getCurrentUser();
-  if (!user || user.role !== "ADMIN") {
+  if (!user) {
+    return NextResponse.json({ error: "Autentikasi diperlukan." }, { status: 401 });
+  }
+  if (user.role !== "ADMIN") {
     return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
   }
 
@@ -69,44 +115,77 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(`enroll-create:${ip}`, 12, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      return rateLimitExceededResponse(limit.retryAfterSeconds);
+    }
+
+    const bodyRes = await parseJsonObject(req, 16_384);
+    if (!bodyRes.ok) {
+      return NextResponse.json(
+        { error: bodyRes.error },
+        { status: bodyRes.status }
+      );
+    }
+    const body = bodyRes.data;
 
     const serviceType = String(body.serviceType || "CLASS_SINGLE");
-    const courseId = body.courseId ? String(body.courseId) : null;
-    const requestedTopic = body.requestedTopic
-      ? String(body.requestedTopic).trim()
-      : null;
-    const preferredMode = String(body.preferredMode || "MIX_TATAP_MAYA");
-
-    const applicantName = String(body.applicantName || "").trim();
-    const applicantEmail = String(body.applicantEmail || "")
-      .trim()
-      .toLowerCase();
-    const applicantPhone = String(body.applicantPhone || "").trim();
-    const applicantRole = String(body.applicantRole || "Mahasiswa");
-
-    const isMinor = Boolean(body.isMinor);
-    const guardianName = body.guardianName
-      ? String(body.guardianName).trim()
-      : null;
-    const guardianPhone = body.guardianPhone
-      ? String(body.guardianPhone).trim()
-      : null;
-    const guardianConsent = Boolean(body.guardianConsent);
-
-    const antiJokiAgreed = Boolean(body.antiJokiAgreed);
-    const privacyAgreed = Boolean(body.privacyAgreed);
-    const referralCodeUsed = body.referralCodeUsed
-      ? String(body.referralCodeUsed).trim().toUpperCase()
-      : null;
-
-    if (!applicantName || !applicantEmail || !applicantPhone) {
+    if (!VALID_SERVICE_TYPES.has(serviceType)) {
       return NextResponse.json(
-        { error: "Nama, email, dan nomor WhatsApp wajib diisi." },
+        { error: "Jenis layanan tidak valid." },
         { status: 400 }
       );
     }
 
+    const preferredMode = String(body.preferredMode || "MIX_TATAP_MAYA");
+    if (!VALID_LEARNING_MODES.has(preferredMode)) {
+      return NextResponse.json(
+        { error: "Konsep belajar tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const applicantName = cleanText(body.applicantName, 120);
+    const applicantEmailRaw = cleanText(body.applicantEmail, 160);
+    const applicantPhone = normalizePhone(body.applicantPhone);
+    const applicantRole = String(body.applicantRole || "Mahasiswa");
+
+    if (
+      !applicantName ||
+      !applicantEmailRaw ||
+      !isValidEmail(applicantEmailRaw.toLowerCase()) ||
+      !applicantPhone ||
+      !VALID_APPLICANT_ROLES.has(applicantRole)
+    ) {
+      return NextResponse.json(
+        { error: "Nama, email valid, nomor WhatsApp valid, dan status peserta wajib diisi." },
+        { status: 400 }
+      );
+    }
+    const applicantEmail = applicantEmailRaw.toLowerCase();
+
+    const isMinor = Boolean(body.isMinor);
+    const guardianName = body.guardianName
+      ? cleanText(body.guardianName, 120)
+      : null;
+    const guardianPhone = body.guardianPhone
+      ? normalizePhone(body.guardianPhone)
+      : null;
+    const guardianConsent = Boolean(body.guardianConsent);
+
+    if (isMinor && (!guardianName || !guardianPhone || !guardianConsent)) {
+      return NextResponse.json(
+        {
+          error:
+            "Untuk peserta di bawah umur, nama wali, nomor WhatsApp wali valid, dan persetujuan orang tua/wali wajib diisi.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const antiJokiAgreed = Boolean(body.antiJokiAgreed);
+    const privacyAgreed = Boolean(body.privacyAgreed);
     if (!antiJokiAgreed || !privacyAgreed) {
       return NextResponse.json(
         {
@@ -117,26 +196,14 @@ export async function POST(req: Request) {
       );
     }
 
-    if (isMinor && (!guardianName || !guardianPhone || !guardianConsent)) {
-      return NextResponse.json(
-        {
-          error:
-            "Untuk peserta di bawah umur, nama wali, nomor wali, dan persetujuan orang tua/wali wajib diisi.",
-        },
-        { status: 400 }
-      );
-    }
-
-    let course = null;
-    if (courseId) {
-      course = await prisma.course.findUnique({ where: { id: courseId } });
-      if (!course) {
-        return NextResponse.json(
-          { error: "Kelas yang dipilih tidak ditemukan." },
-          { status: 404 }
-        );
-      }
-    }
+    const courseId =
+      typeof body.courseId === "string" && body.courseId.trim()
+        ? body.courseId.trim()
+        : null;
+    const requestedTopic =
+      typeof body.requestedTopic === "string" && body.requestedTopic.trim()
+        ? cleanText(body.requestedTopic, 250)
+        : null;
 
     if (serviceType === "CUSTOM_REQUEST" && !requestedTopic) {
       return NextResponse.json(
@@ -145,24 +212,79 @@ export async function POST(req: Request) {
       );
     }
 
+    let course = null;
+    if (
+      serviceType !== "TOEFL_PREDICTION" &&
+      serviceType !== "CUSTOM_REQUEST"
+    ) {
+      if (!courseId) {
+        return NextResponse.json(
+          { error: "Kelas wajib dipilih." },
+          { status: 400 }
+        );
+      }
+      course = await prisma.course.findFirst({
+        where: { id: courseId, isActive: true },
+      });
+      if (!course) {
+        return NextResponse.json(
+          { error: "Kelas yang dipilih tidak ditemukan atau tidak aktif." },
+          { status: 404 }
+        );
+      }
+      if (serviceType === "FREE_TRIAL" && !course.trialAvailable) {
+        return NextResponse.json(
+          { error: "Kelas ini belum menyediakan sesi percobaan gratis." },
+          { status: 400 }
+        );
+      }
+    }
+
+    // Cegah duplikasi pendaftaran aktif pada email + layanan/kelas yang sama
+    const duplicate = await prisma.enrollment.findFirst({
+      where: {
+        applicantEmail,
+        serviceType,
+        courseId: course?.id ?? null,
+        paymentStatus: {
+          in: ["FREE", "PENDING_PAYMENT", "WAITING_VERIFICATION", "VERIFIED"],
+        },
+      },
+    });
+    if (duplicate) {
+      return NextResponse.json(
+        {
+          error:
+            "Email ini sudah memiliki pendaftaran aktif untuk layanan/kelas tersebut.",
+        },
+        { status: 409 }
+      );
+    }
+
+    // Harga dihitung mutlak di server
     let amountDue = 0;
     if (serviceType === "FREE_TRIAL") {
       amountDue = 0;
     } else if (serviceType === "TOEFL_PREDICTION") {
       amountDue = TOEFL_PRICE_DEFAULT;
     } else if (serviceType === "CLASS_PACKAGE") {
-      amountDue = course ? course.pricePackage : 390000;
+      amountDue = course!.pricePackage;
     } else if (serviceType === "CUSTOM_REQUEST") {
       amountDue = 150000;
     } else {
-      amountDue = course ? course.priceSingle : 120000;
+      amountDue = course!.priceSingle;
     }
 
-    // Cek kode referral jika diisi
+    const referralCodeUsed =
+      typeof body.referralCodeUsed === "string" && body.referralCodeUsed.trim()
+        ? body.referralCodeUsed.trim().toUpperCase().slice(0, 32)
+        : null;
+
     let referrerId: string | null = null;
     if (referralCodeUsed) {
       const referrer = await prisma.user.findUnique({
         where: { referralCode: referralCodeUsed },
+        select: { id: true, email: true },
       });
       if (!referrer) {
         return NextResponse.json(
@@ -170,16 +292,33 @@ export async function POST(req: Request) {
           { status: 400 }
         );
       }
+      if (referrer.email.toLowerCase() === applicantEmail) {
+        return NextResponse.json(
+          { error: "Kode referral sendiri tidak dapat digunakan." },
+          { status: 400 }
+        );
+      }
       referrerId = referrer.id;
     }
 
+    const rawPaymentMethod = String(body.paymentMethod || "TRANSFER");
+    if (amountDue > 0 && !VALID_PAYMENT_METHODS.has(rawPaymentMethod)) {
+      return NextResponse.json(
+        { error: "Metode pembayaran tidak valid." },
+        { status: 400 }
+      );
+    }
     const paymentMethod =
       amountDue === 0
         ? "FREE_TRIAL"
-        : String(body.paymentMethod || "TRANSFER");
-    const paymentProofNote = body.paymentProofNote
-      ? String(body.paymentProofNote).trim()
-      : null;
+        : rawPaymentMethod === "FREE_TRIAL"
+          ? "TRANSFER"
+          : rawPaymentMethod;
+
+    const paymentProofNote =
+      amountDue > 0 && typeof body.paymentProofNote === "string" && body.paymentProofNote.trim()
+        ? cleanText(body.paymentProofNote, 300)
+        : null;
 
     const paymentStatus =
       amountDue === 0
@@ -188,39 +327,71 @@ export async function POST(req: Request) {
           ? "WAITING_VERIFICATION"
           : "PENDING_PAYMENT";
 
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
+    const randomSuffix = crypto.randomBytes(3).toString("hex").toUpperCase();
     const registrationCode = `EDU-${new Date()
       .toISOString()
       .slice(0, 7)
       .replace("-", "")}-${randomSuffix}`;
+    const lookupToken = generateLookupToken();
+    const lookupTokenHash = hashLookupToken(lookupToken);
 
-    const enrollment = await prisma.enrollment.create({
-      data: {
-        registrationCode,
-        serviceType,
-        courseId: course?.id ?? null,
-        requestedTopic,
-        preferredMode,
-        applicantName,
-        applicantEmail,
-        applicantPhone,
-        applicantRole,
-        isMinor,
-        guardianName,
-        guardianPhone,
-        guardianConsent,
-        antiJokiAgreed,
-        privacyAgreed,
-        referralCodeUsed,
-        referrerId,
-        amountDue,
-        paymentMethod,
-        paymentProofNote,
-        paymentStatus,
-      },
-      include: {
-        course: { select: { id: true, title: true } },
-      },
+    const enrollment = await prisma.$transaction(async (tx) => {
+      const created = await tx.enrollment.create({
+        data: {
+          registrationCode,
+          lookupTokenHash,
+          serviceType,
+          courseId: course?.id ?? null,
+          requestedTopic,
+          preferredMode,
+          applicantName,
+          applicantEmail,
+          applicantPhone,
+          applicantRole,
+          isMinor,
+          guardianName: isMinor ? guardianName : null,
+          guardianPhone: isMinor ? guardianPhone : null,
+          guardianConsent: isMinor ? guardianConsent : false,
+          antiJokiAgreed,
+          privacyAgreed,
+          referralCodeUsed,
+          referrerId,
+          amountDue,
+          paymentMethod,
+          paymentProofNote,
+          paymentStatus,
+        },
+        include: {
+          course: {
+            select: {
+              id: true,
+              title: true,
+              category: true,
+              livePlatform: true,
+              liveLink: true,
+              lmsCourseUrl: true,
+              moodleCourseId: true,
+              scheduleNote: true,
+            },
+          },
+        },
+      });
+
+      await tx.auditLog.create({
+        data: {
+          action: "ENROLLMENT_CREATED",
+          targetType: "Enrollment",
+          targetId: created.id,
+          ipAddress: ip,
+          metadata: JSON.stringify({
+            serviceType,
+            amountDue,
+            paymentStatus,
+          }),
+        },
+      });
+
+      return created;
     });
 
     const setting = await prisma.siteSetting.findUnique({
@@ -229,7 +400,8 @@ export async function POST(req: Request) {
 
     return NextResponse.json(
       {
-        enrollment,
+        enrollment: toPublicEnrollmentDto(enrollment),
+        lookupToken,
         paymentInfo: setting
           ? {
               bankName: setting.bankName,
@@ -243,7 +415,10 @@ export async function POST(req: Request) {
       { status: 201 }
     );
   } catch (err) {
-    console.error("Create enrollment error:", err);
+    console.error(
+      "Create enrollment error:",
+      err instanceof Error ? err.message : "unknown"
+    );
     return NextResponse.json(
       { error: "Gagal menyimpan pendaftaran." },
       { status: 500 }

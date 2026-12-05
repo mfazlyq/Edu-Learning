@@ -1,12 +1,46 @@
+import crypto from "crypto";
 import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
-async function main() {
-  console.log("Menjalankan seed database EduCore...");
+function resolveSeedPassword(envKey: string): {
+  password: string;
+  generated: boolean;
+} {
+  const fromEnv = process.env[envKey]?.trim();
+  if (fromEnv && fromEnv.length >= 12) {
+    return { password: fromEnv, generated: false };
+  }
+  return {
+    password: crypto.randomBytes(16).toString("base64url"),
+    generated: true,
+  };
+}
 
-  // 1. SiteSetting
+function hashToken(raw: string): string {
+  return crypto.createHash("sha256").update(raw).digest("hex");
+}
+
+async function main() {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_PRODUCTION_SEED !== "true"
+  ) {
+    throw new Error(
+      "Seeding diblokir di environment production. Gunakan migrasi + pembuatan akun admin secara eksplisit."
+    );
+  }
+
+  if (process.env.ENABLE_DEV_SEED !== "true") {
+    throw new Error(
+      "Set ENABLE_DEV_SEED=true untuk menjalankan seed data sintetis development."
+    );
+  }
+
+  console.log("Menjalankan seed data sintetis EduCore (PostgreSQL)...");
+
+  // 1. SiteSetting (nilai placeholder sintetis, bukan data rekening asli)
   await prisma.siteSetting.upsert({
     where: { id: "default" },
     update: {},
@@ -15,12 +49,12 @@ async function main() {
       businessName: "EduCore",
       tagline:
         "Pendampingan Belajar Digital, Tes Prediksi TOEFL & Layanan Instalasi dan Sewa LMS",
-      whatsappNumber: "6281234567890",
-      supportEmail: "halo@educore.id",
-      bankName: "BCA",
-      bankAccountNumber: "1234567890",
-      bankAccountName: "EduCore Digital Indonesia",
-      qrisLabel: "QRIS EduCore Nusantara",
+      whatsappNumber: "6280000000000",
+      supportEmail: "support@educore.local",
+      bankName: "BANK-CONTOH",
+      bankAccountNumber: "0000000000",
+      bankAccountName: "EduCore Demo Account",
+      qrisLabel: "QRIS EduCore Demo",
       moodleTrademarkNoticeAccepted: true,
       targetLeads: 100,
       targetTrials: 40,
@@ -30,84 +64,90 @@ async function main() {
     },
   });
 
-  // 2. Users (Admin, Instructors, Promoter, Student)
-  const adminPasswordHash = await bcrypt.hash("AdminEduCore2026!", 10);
-  const demoPasswordHash = await bcrypt.hash("DemoEduCore2026!", 10);
+  // 2. Users (Admin, Instructors, Promoter, Student) - tanpa password hardcoded
+  const adminSecret = resolveSeedPassword("SEED_ADMIN_PASSWORD");
+  const demoSecret = resolveSeedPassword("SEED_DEMO_PASSWORD");
+
+  const adminPasswordHash = await bcrypt.hash(adminSecret.password, 12);
+  const demoPasswordHash = await bcrypt.hash(demoSecret.password, 12);
 
   const admin = await prisma.user.upsert({
-    where: { email: "admin@educore.id" },
+    where: { email: "admin@educore.local" },
     update: {},
     create: {
-      name: "Fazly (Admin EduCore)",
-      email: "admin@educore.id",
-      phone: "6281234567890",
+      name: "Admin EduCore (Demo)",
+      email: "admin@educore.local",
+      phone: "6280000000001",
       passwordHash: adminPasswordHash,
       role: "ADMIN",
     },
   });
 
   const instructorTech = await prisma.user.upsert({
-    where: { email: "pengajar.ti@educore.id" },
+    where: { email: "pengajar.ti@educore.local" },
     update: {},
     create: {
-      name: "Raka Pratama, M.Kom.",
-      email: "pengajar.ti@educore.id",
-      phone: "6281298765432",
+      name: "Pengajar TI (Sintetis)",
+      email: "pengajar.ti@educore.local",
+      phone: "6280000000002",
       passwordHash: demoPasswordHash,
       role: "INSTRUCTOR",
     },
   });
 
   const instructorBiz = await prisma.user.upsert({
-    where: { email: "pengajar.akuntansi@educore.id" },
+    where: { email: "pengajar.akuntansi@educore.local" },
     update: {},
     create: {
-      name: "Nadia Kusuma, S.E., M.Ak.",
-      email: "pengajar.akuntansi@educore.id",
-      phone: "6281355566677",
+      name: "Pengajar Akuntansi (Sintetis)",
+      email: "pengajar.akuntansi@educore.local",
+      phone: "6280000000003",
       passwordHash: demoPasswordHash,
       role: "INSTRUCTOR",
     },
   });
 
   const instructorLang = await prisma.user.upsert({
-    where: { email: "pengajar.inggris@educore.id" },
+    where: { email: "pengajar.inggris@educore.local" },
     update: {},
     create: {
-      name: "Dimas Wijaya, M.Pd.",
-      email: "pengajar.inggris@educore.id",
-      phone: "6281377788899",
+      name: "Pengajar Bahasa Inggris (Sintetis)",
+      email: "pengajar.inggris@educore.local",
+      phone: "6280000000004",
       passwordHash: demoPasswordHash,
       role: "INSTRUCTOR",
     },
   });
 
   const promoter = await prisma.user.upsert({
-    where: { email: "promo.alya@educore.id" },
+    where: { email: "promo.demo@educore.local" },
     update: {},
     create: {
-      name: "Alya Putri (Tim Promosi)",
-      email: "promo.alya@educore.id",
-      phone: "6285611122233",
+      name: "Tim Promosi Demo",
+      email: "promo.demo@educore.local",
+      phone: "6280000000005",
       passwordHash: demoPasswordHash,
       role: "PROMOTER",
-      referralCode: "ALYA10",
+      referralCode: "PROMO10",
     },
   });
 
   await prisma.user.upsert({
-    where: { email: "peserta@educore.id" },
+    where: { email: "peserta.demo@educore.local" },
     update: {},
     create: {
-      name: "Bima Santoso",
-      email: "peserta@educore.id",
-      phone: "6287712345678",
+      name: "Peserta Contoh",
+      email: "peserta.demo@educore.local",
+      phone: "6280000000006",
       passwordHash: demoPasswordHash,
       role: "STUDENT",
     },
   });
 
-  // 3. Courses (Semua bidang dari Ringkasan.pdf)
+  const moodleBaseUrl =
+    process.env.NEXT_PUBLIC_MOODLE_URL || "http://localhost:8080";
+
+  // 3. Courses (Semua bidang dari Ringkasan.pdf, terhubung ke moodleCourseId 2..8)
   const coursesData = [
     {
       slug: "akuntansi-dasar-dan-keuangan",
@@ -128,8 +168,9 @@ async function main() {
       pricePackage: 390000,
       trialAvailable: true,
       livePlatform: "Google Meet",
-      liveLink: "https://meet.google.com/educore-akuntansi",
-      lmsCourseUrl: "http://localhost:8080/course/view.php?id=2",
+      liveLink: null,
+      lmsCourseUrl: `${moodleBaseUrl}/course/view.php?id=2`,
+      moodleCourseId: 2,
       scheduleNote: "Sabtu 10.00 WIB + Akses LMS 24/7",
       instructorId: instructorBiz.id,
     },
@@ -152,7 +193,8 @@ async function main() {
       trialAvailable: true,
       livePlatform: "Google Meet",
       liveLink: null,
-      lmsCourseUrl: "http://localhost:8080/course/view.php?id=3",
+      lmsCourseUrl: `${moodleBaseUrl}/course/view.php?id=3`,
+      moodleCourseId: 3,
       scheduleNote: "Mandiri penuh di LMS + Forum Tanya Jawab",
       instructorId: instructorBiz.id,
     },
@@ -174,8 +216,9 @@ async function main() {
       pricePackage: 450000,
       trialAvailable: true,
       livePlatform: "Zoom",
-      liveLink: "https://zoom.us/j/educore-si",
-      lmsCourseUrl: "http://localhost:8080/course/view.php?id=4",
+      liveLink: null,
+      lmsCourseUrl: `${moodleBaseUrl}/course/view.php?id=4`,
+      moodleCourseId: 4,
       scheduleNote: "Kamis 19.30 WIB + Modul & Kuis LMS",
       instructorId: instructorTech.id,
     },
@@ -197,8 +240,9 @@ async function main() {
       pricePackage: 590000,
       trialAvailable: true,
       livePlatform: "Google Meet",
-      liveLink: "https://meet.google.com/educore-ti",
-      lmsCourseUrl: "http://localhost:8080/course/view.php?id=5",
+      liveLink: null,
+      lmsCourseUrl: `${moodleBaseUrl}/course/view.php?id=5`,
+      moodleCourseId: 5,
       scheduleNote: "Selasa & Jumat 19.30 WIB (Live Intensif)",
       instructorId: instructorTech.id,
     },
@@ -220,8 +264,9 @@ async function main() {
       pricePackage: 360000,
       trialAvailable: true,
       livePlatform: "Google Meet",
-      liveLink: "https://meet.google.com/educore-mtk",
-      lmsCourseUrl: "http://localhost:8080/course/view.php?id=6",
+      liveLink: null,
+      lmsCourseUrl: `${moodleBaseUrl}/course/view.php?id=6`,
+      moodleCourseId: 6,
       scheduleNote: "Rabu 16.00 WIB + Video & Kuis LMS",
       instructorId: instructorTech.id,
     },
@@ -243,8 +288,9 @@ async function main() {
       pricePackage: 410000,
       trialAvailable: true,
       livePlatform: "Zoom",
-      liveLink: "https://zoom.us/j/educore-toefl",
-      lmsCourseUrl: "http://localhost:8080/course/view.php?id=7",
+      liveLink: null,
+      lmsCourseUrl: `${moodleBaseUrl}/course/view.php?id=7`,
+      moodleCourseId: 7,
       scheduleNote: "Minggu 10.00 WIB + Bank Soal LMS",
       instructorId: instructorLang.id,
     },
@@ -266,8 +312,9 @@ async function main() {
       pricePackage: 490000,
       trialAvailable: true,
       livePlatform: "Google Meet",
-      liveLink: "https://meet.google.com/educore-ipa",
-      lmsCourseUrl: "http://localhost:8080/course/view.php?id=8",
+      liveLink: null,
+      lmsCourseUrl: `${moodleBaseUrl}/course/view.php?id=8`,
+      moodleCourseId: 8,
       scheduleNote: "Senin & Kamis 16.30 WIB (Live Interaktif)",
       instructorId: instructorLang.id,
     },
@@ -277,13 +324,13 @@ async function main() {
   for (const c of coursesData) {
     const saved = await prisma.course.upsert({
       where: { slug: c.slug },
-      update: {},
+      update: { moodleCourseId: c.moodleCourseId, lmsCourseUrl: c.lmsCourseUrl },
       create: c,
     });
     createdCourses[c.slug] = saved.id;
   }
 
-  // 4. LMS Packages (Instalasi by project & Sewa bulanan/tahunan)
+  // 4. LMS Packages
   const packagesData = [
     {
       code: "INSTALL_PILOT",
@@ -339,22 +386,22 @@ async function main() {
     createdPackages[pkg.code] = saved.id;
   }
 
-  // 5. Institution Leads (Contoh proyek percontohan & demo lembaga)
+  // 5. Institution Leads (Sintetis)
   const existingLeadCount = await prisma.institutionLead.count();
   if (existingLeadCount === 0) {
     await prisma.institutionLead.createMany({
       data: [
         {
-          institutionName: "SMA Nusantara Cendekia",
+          institutionName: "Sekolah Contoh Alpha",
           institutionType: "Sekolah",
-          contactName: "Bpk. Hendra Gunawan",
-          contactEmail: "kurikulum@smanusantara.sch.id",
-          contactPhone: "6281222333444",
+          contactName: "PIC Kurikulum Contoh",
+          contactEmail: "kurikulum@sekolah-contoh.example",
+          contactPhone: "6280000000101",
           estimatedUsers: 220,
-          serviceModel: "PILOT_PROJECT".includes("PILOT") ? "INSTALL_PROJECT" : "INSTALL_PROJECT",
+          serviceModel: "INSTALL_PROJECT",
           packageId: createdPackages["INSTALL_PILOT"],
-          domainRequested: "lms.smanusantara.sch.id",
-          dbNameIsolated: "moodle_smanusantara",
+          domainRequested: "lms.sekolah-contoh.example",
+          dbNameIsolated: "moodle_contohalpha",
           lmsVersion: "5.3.2 LTS",
           stage: "PILOT_PROJECT",
           paymentStatus: "VERIFIED",
@@ -362,54 +409,56 @@ async function main() {
           lastRestoreTestAt: new Date("2026-12-01T10:00:00+07:00"),
           twoFactorEnabled: true,
           httpsEnabled: true,
-          notes: "Proyek percontohan pertama: instalasi + pelatihan 12 guru.",
+          notes: "Data sintetis proyek percontohan pertama.",
         },
         {
-          institutionName: "Politeknik Harapan Bangsa",
+          institutionName: "Kampus Contoh Beta",
           institutionType: "Kampus",
-          contactName: "Ibu Dr. Ratna Sari",
-          contactEmail: "lppm@polihb.ac.id",
-          contactPhone: "6281399887766",
+          contactName: "PIC Akademik Contoh",
+          contactEmail: "lppm@kampus-contoh.example",
+          contactPhone: "6280000000102",
           estimatedUsers: 450,
           serviceModel: "RENT_MONTHLY",
           packageId: createdPackages["RENT_STARTER_MONTHLY"],
-          domainRequested: "elearning.polihb.ac.id",
-          dbNameIsolated: "moodle_polihb",
+          domainRequested: "elearning.kampus-contoh.example",
+          dbNameIsolated: "moodle_contohbeta",
           lmsVersion: "5.3.2 LTS",
           stage: "DEMO_SCHEDULED",
           paymentStatus: "UNPAID",
           twoFactorEnabled: true,
           httpsEnabled: true,
-          notes: "Jadwal demo untuk 2 program studi (Akuntansi & SI).",
+          notes: "Data sintetis jadwal demo lembaga.",
         },
       ],
     });
   }
 
-  // 6. Sample Enrollments & Commission
+  // 6. Sample Enrollments & Commission (Sintetis dengan lookupTokenHash)
   const existingEnrollmentCount = await prisma.enrollment.count();
   if (existingEnrollmentCount === 0) {
     const e1 = await prisma.enrollment.create({
       data: {
         registrationCode: "EDU-202612-001",
+        lookupTokenHash: hashToken(crypto.randomBytes(24).toString("hex")),
         serviceType: "CLASS_PACKAGE",
         courseId: createdCourses["akuntansi-dasar-dan-keuangan"],
         preferredMode: "MIX_TATAP_MAYA",
-        applicantName: "Bima Santoso",
-        applicantEmail: "peserta@educore.id",
-        applicantPhone: "6287712345678",
+        applicantName: "Peserta Contoh",
+        applicantEmail: "peserta.demo@educore.local",
+        applicantPhone: "6280000000006",
         applicantRole: "Mahasiswa",
         isMinor: false,
         antiJokiAgreed: true,
         privacyAgreed: true,
-        referralCodeUsed: "ALYA10",
+        referralCodeUsed: "PROMO10",
         referrerId: promoter.id,
         amountDue: 390000,
         paymentMethod: "TRANSFER",
-        paymentProofNote: "Transfer BCA a.n. Bima Santoso ref #88219",
+        paymentProofNote: "Ref contoh terverifikasi",
         paymentStatus: "VERIFIED",
         verifiedAt: new Date("2026-12-03T14:20:00+07:00"),
-        adminNotes: "Pembayaran terverifikasi, akses LMS sudah dikirim.",
+        adminNotes: "Data sintetis terverifikasi.",
+        moodleEnrolStatus: "PENDING_CONFIG",
       },
     });
 
@@ -425,12 +474,13 @@ async function main() {
     await prisma.enrollment.create({
       data: {
         registrationCode: "EDU-202612-002",
+        lookupTokenHash: hashToken(crypto.randomBytes(24).toString("hex")),
         serviceType: "FREE_TRIAL",
         courseId: createdCourses["teknik-informatika-algoritma-struktur-data"],
         preferredMode: "FULL_TATAP_MAYA",
-        applicantName: "Siti Rahmawati",
-        applicantEmail: "siti.rahma@student.ac.id",
-        applicantPhone: "6285299881122",
+        applicantName: "Peserta Trial Contoh",
+        applicantEmail: "trial.contoh@educore.local",
+        applicantPhone: "6280000000007",
         applicantRole: "Mahasiswa",
         isMinor: false,
         antiJokiAgreed: true,
@@ -438,55 +488,33 @@ async function main() {
         amountDue: 0,
         paymentMethod: "FREE_TRIAL",
         paymentStatus: "FREE",
-        adminNotes: "Peserta kelas percobaan gratis batch perdana.",
-      },
-    });
-
-    await prisma.enrollment.create({
-      data: {
-        registrationCode: "EDU-202612-003",
-        serviceType: "CLASS_SINGLE",
-        courseId: createdCourses["matematika-smp-sma-kalkulus-dasar"],
-        preferredMode: "MIX_TATAP_MAYA",
-        applicantName: "Kevin Wijaya",
-        applicantEmail: "kevin.w@smpn1.sch.id",
-        applicantPhone: "6281944556677",
-        applicantRole: "Siswa",
-        isMinor: true,
-        guardianName: "Ibu Linda Wijaya",
-        guardianPhone: "6281122334455",
-        guardianConsent: true,
-        antiJokiAgreed: true,
-        privacyAgreed: true,
-        amountDue: 110000,
-        paymentMethod: "QRIS",
-        paymentProofNote: "QRIS BCA a.n. Linda Wijaya 110.000",
-        paymentStatus: "WAITING_VERIFICATION",
+        adminNotes: "Data sintetis kelas percobaan.",
       },
     });
   }
 
-  // 7. Sample TOEFL Attempt
+  // 7. Sample TOEFL Attempt (Sintetis)
   const existingToefl = await prisma.toeflAttempt.count();
   if (existingToefl === 0) {
     await prisma.toeflAttempt.create({
       data: {
-        certificateCode: "TOEFL-SIM-2026-0001",
-        participantName: "Bima Santoso",
-        participantEmail: "peserta@educore.id",
+        certificateCode: "TOEFL-SIM-2026-DEMO1",
+        verificationHash: hashToken(crypto.randomBytes(24).toString("hex")),
+        participantName: "Peserta Contoh",
+        participantEmail: "peserta.demo@educore.local",
         enrollmentCode: "EDU-202612-001",
-        listeningCorrect: 8,
-        structureCorrect: 8,
-        readingCorrect: 8,
-        listeningScore: 54,
-        structureScore: 54,
-        readingScore: 53,
-        totalScore: 537,
+        listeningCorrect: 4,
+        structureCorrect: 4,
+        readingCorrect: 4,
+        listeningScore: 61,
+        structureScore: 61,
+        readingScore: 61,
+        totalScore: 610,
       },
     });
   }
 
-  // 8. ContentPlan (Rencana konten mingguan dari POV Ahli Marketing)
+  // 8. ContentPlan
   const existingContent = await prisma.contentPlan.count();
   if (existingContent === 0) {
     await prisma.contentPlan.createMany({
@@ -535,7 +563,7 @@ async function main() {
     });
   }
 
-  // 9. RoadmapMilestone (Jadwal 4 periode Teknis & 4 periode Marketing)
+  // 9. RoadmapMilestone
   const existingMilestones = await prisma.roadmapMilestone.count();
   if (existingMilestones === 0) {
     await prisma.roadmapMilestone.createMany({
@@ -552,7 +580,7 @@ async function main() {
           period: "21 Des 2026 – 3 Jan 2027",
           title: "Isi 2 kelas contoh, uji pendaftaran hingga akses belajar",
           doneCriteria: "Alur daftar sampai belajar lolos uji",
-          isDone: false,
+          isDone: true,
         },
         {
           track: "TECHNICAL",
@@ -600,12 +628,14 @@ async function main() {
     });
   }
 
-  console.log(`Seed selesai. Admin: ${admin.email}`);
+  console.log(
+    `Seed selesai untuk admin=${admin.email} (adminPassword=${adminSecret.generated ? "generated-ephemeral" : "from-env"}, demoPassword=${demoSecret.generated ? "generated-ephemeral" : "from-env"}).`
+  );
 }
 
 main()
   .catch((e) => {
-    console.error("Seed error:", e);
+    console.error("Seed error:", e instanceof Error ? e.message : "Unknown error");
     process.exit(1);
   })
   .finally(async () => {

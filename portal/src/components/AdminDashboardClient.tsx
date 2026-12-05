@@ -80,10 +80,22 @@ interface OverviewData {
     paymentProofNote: string | null;
     paymentStatus: string;
     adminNotes: string | null;
+    moodleEnrolStatus: string;
+    moodleSyncError: string | null;
     createdAt: string;
     course: { id: string; title: string; category: string } | null;
     referrer: { id: string; name: string; referralCode: string | null } | null;
   }>;
+  moodleIntegration?: {
+    configured: boolean;
+    recentLogs: Array<{
+      id: string;
+      action: string;
+      status: string;
+      detail: string;
+      createdAt: string;
+    }>;
+  };
   institutionLeads: Array<{
     id: string;
     institutionName: string;
@@ -203,6 +215,21 @@ export default function AdminDashboardClient() {
     if (res.ok) {
       notify(`Status pendaftaran diperbarui menjadi ${paymentStatus}.`);
       loadData();
+    }
+  }
+
+  async function syncEnrollmentToMoodle(enrollmentId: string) {
+    const res = await fetch("/api/admin/moodle-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ enrollmentId }),
+    });
+    const json = await res.json();
+    if (res.ok) {
+      notify(`Moodle sync: ${json.result?.status} — ${json.result?.detail}`);
+      loadData();
+    } else {
+      notify(json.error || "Gagal sinkronisasi ke Moodle.");
     }
   }
 
@@ -524,32 +551,44 @@ export default function AdminDashboardClient() {
                       >
                         {st.label}
                       </span>
+                      <span className="mt-1 block text-[10px] font-mono text-slate-500">
+                        Moodle: {en.moodleEnrolStatus}
+                      </span>
                     </td>
                     <td className="px-3 py-3">
-                      {en.amountDue > 0 && (
-                        <div className="flex flex-col gap-1.5">
-                          {en.paymentStatus !== "VERIFIED" && (
+                      <div className="flex flex-col gap-1.5">
+                        {en.amountDue > 0 && en.paymentStatus !== "VERIFIED" && (
+                          <button
+                            onClick={() =>
+                              updateEnrollmentStatus(en.id, "VERIFIED")
+                            }
+                            className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                          >
+                            Verifikasi
+                          </button>
+                        )}
+                        {en.amountDue > 0 && en.paymentStatus !== "REJECTED" && (
+                          <button
+                            onClick={() =>
+                              updateEnrollmentStatus(en.id, "REJECTED")
+                            }
+                            className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+                          >
+                            Tolak
+                          </button>
+                        )}
+                        {(en.paymentStatus === "VERIFIED" ||
+                          en.paymentStatus === "FREE") &&
+                          en.course &&
+                          en.moodleEnrolStatus !== "SYNCED" && (
                             <button
-                              onClick={() =>
-                                updateEnrollmentStatus(en.id, "VERIFIED")
-                              }
-                              className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                              onClick={() => syncEnrollmentToMoodle(en.id)}
+                              className="rounded-lg border border-brand-200 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700 hover:bg-brand-100"
                             >
-                              Verifikasi
+                              Sync Moodle
                             </button>
                           )}
-                          {en.paymentStatus !== "REJECTED" && (
-                            <button
-                              onClick={() =>
-                                updateEnrollmentStatus(en.id, "REJECTED")
-                              }
-                              className="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100"
-                            >
-                              Tolak
-                            </button>
-                          )}
-                        </div>
-                      )}
+                      </div>
                     </td>
                   </tr>
                 );

@@ -10,13 +10,24 @@ require_once($CFG->libdir . '/enrollib.php');
 
 echo "=== [1/5] Menerapkan Konfigurasi Tampilan & Brand EduCore ===\n";
 
+$portalUrl = rtrim((string)(getenv('PORTAL_URL') ?: ''), '/');
+if ($portalUrl === '' || !filter_var($portalUrl, FILTER_VALIDATE_URL)) {
+    fwrite(STDERR, "[ERROR] Environment variable PORTAL_URL wajib diisi URL valid (misal: https://portal.example.com atau http://localhost:3000 untuk dev).\n");
+    exit(1);
+}
+
+$safePortalUrl = htmlspecialchars($portalUrl, ENT_QUOTES, 'UTF-8');
+
 set_config('brandcolor', '#1d4ed8', 'theme_boost');
 set_config('enablecolourmodes', 1, 'theme_boost');
 set_config('defaultcolourmode', 'light', 'theme_boost');
 set_config('enablemyhome', 1);
 set_config('forcelogin', 0);
 set_config('defaulthomepage', HOMEPAGE_SITE);
-set_config('custommenuitems', "Portal EduCore|http://localhost:3000\nKelas Online|http://localhost:3000/kelas\nTOEFL Prediction|http://localhost:3000/toefl\nLayanan LMS|http://localhost:3000/lms");
+set_config(
+    'custommenuitems',
+    "Portal EduCore|{$portalUrl}\nKelas Online|{$portalUrl}/kelas\nTOEFL Prediction|{$portalUrl}/toefl\nLayanan LMS|{$portalUrl}/lms"
+);
 
 // Raw initial SCSS (variabel Bootstrap sebelum compile)
 $scsspre = <<<'SCSS'
@@ -575,7 +586,7 @@ $heroHtml = <<<'HTML'
   <div class="educore-actions">
     <a class="educore-btn-light" href="/my/">Buka Dashboard Belajar</a>
     <a class="educore-btn-outline" href="/my/courses.php">Lihat Kelas Saya</a>
-    <a class="educore-btn-outline" href="http://localhost:3000/kelas">Kembali ke Portal EduCore</a>
+    <a class="educore-btn-outline" href="{$safePortalUrl}/kelas">Kembali ke Portal EduCore</a>
   </div>
 </div>
 
@@ -736,7 +747,7 @@ foreach ($sampleCourses as $idx => $spec) {
                 $modinfo->name = 'Portal EduCore & Jadwal Sesi Live';
                 $modinfo->intro = '<p>Akses portal pendaftaran, konfirmasi kelas, atau tautan sesi tatap maya.</p>';
                 $modinfo->introformat = FORMAT_HTML;
-                $modinfo->externalurl = 'http://localhost:3000/kelas';
+                $modinfo->externalurl = $portalUrl . '/kelas';
                 $modinfo->display = 0;
                 $modinfo->cmidnumber = '';
                 $modinfo->groupmode = 0;

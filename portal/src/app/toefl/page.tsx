@@ -13,13 +13,12 @@ interface PublicQuestion {
 }
 
 interface ToeflAttemptResult {
-  id: string;
   certificateCode: string;
-  participantName: string;
-  participantEmail: string;
-  listeningCorrect: number;
-  structureCorrect: number;
-  readingCorrect: number;
+  participantName?: string;
+  participantNameMasked?: string;
+  listeningCorrect?: number;
+  structureCorrect?: number;
+  readingCorrect?: number;
   listeningScore: number;
   structureScore: number;
   readingScore: number;
@@ -117,7 +116,6 @@ export default function ToeflPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:px-6 lg:px-8">
-      {/* Header & Disclaimer */}
       <div className="no-print flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
@@ -131,8 +129,9 @@ export default function ToeflPage() {
             Mencakup Listening Comprehension, Structure & Written Expression,
             dan Reading Comprehension.{" "}
             <strong className="text-slate-900">
-              Catatan penting: ini adalah tes simulasi/prediksi bersertifikat
-              untuk latihan & pemetaan skor, bukan skor resmi ETS.
+              Catatan penting: ini adalah tes simulasi/prediksi internal untuk
+              latihan dan pemetaan skor, bukan skor TOEFL ITP resmi atau
+              sertifikasi ETS.
             </strong>
           </p>
         </div>
@@ -145,31 +144,21 @@ export default function ToeflPage() {
         </Link>
       </div>
 
-      {/* Verifikasi Sertifikat */}
       {!started && !result && (
         <div className="no-print mt-8 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-sm font-bold text-slate-900">
-            Verifikasi / Cetak Sertifikat Prediksi yang Sudah Ada
+            Verifikasi Hasil Simulasi Prediksi
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Contoh kode uji:{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setCertQuery("TOEFL-SIM-2026-0001");
-                handleLookupCertificate("TOEFL-SIM-2026-0001");
-              }}
-              className="font-mono font-semibold text-brand-600 underline"
-            >
-              TOEFL-SIM-2026-0001
-            </button>
+            Masukkan kode sertifikat simulasi Anda untuk memverifikasi skor
+            secara publik (data email peserta disamarkan untuk privasi).
           </p>
           <div className="mt-3 flex gap-2">
             <input
               type="text"
               value={certQuery}
               onChange={(e) => setCertQuery(e.target.value)}
-              placeholder="Kode sertifikat (mis. TOEFL-SIM-2026-0001)"
+              placeholder="Kode sertifikat (TOEFL-SIM-...)"
               className="flex-1 rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs uppercase"
             />
             <button
@@ -186,7 +175,6 @@ export default function ToeflPage() {
         </div>
       )}
 
-      {/* Mulai Simulasi */}
       {!started && !result && (
         <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
           <h2 className="text-xl font-bold text-slate-900">
@@ -194,7 +182,7 @@ export default function ToeflPage() {
           </h2>
           <p className="mt-1 text-sm text-slate-600">
             Isi identitas peserta terlebih dahulu untuk menerbitkan sertifikat
-            digital setelah selesai.
+            simulasi digital setelah selesai.
           </p>
 
           <div className="mt-5 grid gap-4 sm:grid-cols-3">
@@ -204,6 +192,7 @@ export default function ToeflPage() {
               </label>
               <input
                 type="text"
+                maxLength={120}
                 value={participantName}
                 onChange={(e) => setParticipantName(e.target.value)}
                 placeholder="Nama lengkap Anda"
@@ -216,6 +205,7 @@ export default function ToeflPage() {
               </label>
               <input
                 type="email"
+                maxLength={160}
                 value={participantEmail}
                 onChange={(e) => setParticipantEmail(e.target.value)}
                 placeholder="email@contoh.com"
@@ -228,6 +218,7 @@ export default function ToeflPage() {
               </label>
               <input
                 type="text"
+                maxLength={40}
                 value={enrollmentCode}
                 onChange={(e) => setEnrollmentCode(e.target.value)}
                 placeholder="EDU-..."
@@ -254,7 +245,6 @@ export default function ToeflPage() {
         </div>
       )}
 
-      {/* Soal Aktif */}
       {started && !result && (
         <form onSubmit={handleSubmitTest} className="mt-8 space-y-6">
           <div className="sticky top-16 z-20 flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-sm">
@@ -331,7 +321,6 @@ export default function ToeflPage() {
         </form>
       )}
 
-      {/* Hasil & Sertifikat Digital */}
       {result && (
         <div className="mt-8 space-y-8">
           <div className="rounded-2xl border-4 border-double border-brand-700 bg-white p-8 shadow-md">
@@ -361,9 +350,8 @@ export default function ToeflPage() {
             <div className="mt-6">
               <p className="text-xs text-slate-500">Diberikan kepada:</p>
               <p className="text-2xl font-bold text-slate-900">
-                {result.participantName}
+                {result.participantName || result.participantNameMasked}
               </p>
-              <p className="text-xs text-slate-500">{result.participantEmail}</p>
             </div>
 
             <div className="mt-6 grid gap-4 sm:grid-cols-3">
@@ -374,9 +362,11 @@ export default function ToeflPage() {
                 <p className="mt-1 text-2xl font-bold text-slate-900">
                   {result.listeningScore}
                 </p>
-                <p className="text-xs text-slate-500">
-                  Benar: {result.listeningCorrect} / 5
-                </p>
+                {typeof result.listeningCorrect === "number" && (
+                  <p className="text-xs text-slate-500">
+                    Benar: {result.listeningCorrect} / 5
+                  </p>
+                )}
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <p className="text-xs font-semibold text-slate-500">
@@ -385,9 +375,11 @@ export default function ToeflPage() {
                 <p className="mt-1 text-2xl font-bold text-slate-900">
                   {result.structureScore}
                 </p>
-                <p className="text-xs text-slate-500">
-                  Benar: {result.structureCorrect} / 5
-                </p>
+                {typeof result.structureCorrect === "number" && (
+                  <p className="text-xs text-slate-500">
+                    Benar: {result.structureCorrect} / 5
+                  </p>
+                )}
               </div>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <p className="text-xs font-semibold text-slate-500">
@@ -396,16 +388,21 @@ export default function ToeflPage() {
                 <p className="mt-1 text-2xl font-bold text-slate-900">
                   {result.readingScore}
                 </p>
-                <p className="text-xs text-slate-500">
-                  Benar: {result.readingCorrect} / 5
-                </p>
+                {typeof result.readingCorrect === "number" && (
+                  <p className="text-xs text-slate-500">
+                    Benar: {result.readingCorrect} / 5
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="mt-6 rounded-xl bg-amber-50 p-3.5 text-xs text-amber-900">
               <strong>Disclaimer:</strong> Sertifikat ini merupakan hasil{" "}
-              <em>tes simulasi / prediksi internal</em> dan{" "}
-              <strong>bukan skor resmi ETS</strong>.
+              <em>tes simulasi / prediksi internal EduCore</em> dan{" "}
+              <strong>
+                bukan skor TOEFL ITP resmi maupun sertifikasi dari ETS
+              </strong>
+              .
             </div>
 
             <div className="no-print mt-6 flex flex-wrap gap-3">
@@ -431,7 +428,6 @@ export default function ToeflPage() {
             </div>
           </div>
 
-          {/* Pembahasan Jawaban */}
           {review.length > 0 && (
             <div className="no-print rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
               <h3 className="text-lg font-bold text-slate-900">

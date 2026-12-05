@@ -1,0 +1,64 @@
+name: Infra & Security CI
+
+on:
+  push:
+    branches: ["main", "hardening/**"]
+    paths:
+      - "infra/**"
+      - ".gitignore"
+      - ".github/workflows/infra-ci.yml"
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "infra/**"
+      - ".gitignore"
+      - ".github/workflows/infra-ci.yml"
+
+jobs:
+  infra-validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate env examples exist and contain no real secrets
+        run: |
+          test -f infra/.env.example
+          test -f portal/.env.example
+          ! grep -E "ChangeMeStrongPassword2026!|AdminEduCore2026!|DemoEduCore2026!|AdminMoodle2026!" infra/.env.example portal/.env.example infra/docker-compose.yml infra/scripts/*.sh
+
+      - name: Validate shell script syntax (bash -n)
+        run: |
+          for f in infra/scripts/*.sh; do
+            bash -n "$f"
+            echo "Syntax OK: $f"
+          done
+
+      - name: Validate Docker Compose configuration
+        run: |
+          cp infra/.env.example infra/.env
+          docker compose -f infra/docker-compose.yml config -q
+          rm -f infra/.env
+
+      - name: Validate PHP syntax (apply-moodle-ui.php)
+        run: |
+          docker run --rm -v "${{ github.workspace }}/infra/scripts:/scripts:ro" php:8.4-cli-alpine php -l /scripts/apply-moodle-ui.php
+
+      - name: Validate Nginx dev config structure
+        run: |
+          grep -q "location /dataroot/" infra/nginx.conf
+          grep -q "Strict-Transport-Security" infra/nginx.prod.conf
+          grep -q "return 301 https://" infra/nginx.prod.conf
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout full history for secret scan
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

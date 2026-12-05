@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   LEARNING_MODES,
@@ -17,12 +17,12 @@ interface EnrollmentDetail {
   serviceType: string;
   preferredMode: string;
   applicantName: string;
-  applicantEmail: string;
+  applicantEmailMasked: string;
+  applicantPhoneMasked: string;
   amountDue: number;
   paymentMethod: string;
-  paymentProofNote: string | null;
+  hasPaymentProof: boolean;
   paymentStatus: string;
-  adminNotes: string | null;
   requestedTopic: string | null;
   course: {
     id: string;
@@ -46,8 +46,10 @@ interface PaymentInfo {
 function CekPendaftaranContent() {
   const searchParams = useSearchParams();
   const initialCode = searchParams.get("code") || "";
+  const initialToken = searchParams.get("token") || "";
 
   const [code, setCode] = useState(initialCode);
+  const [token, setToken] = useState(initialToken);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [enrollment, setEnrollment] = useState<EnrollmentDetail | null>(null);
@@ -58,23 +60,26 @@ function CekPendaftaranContent() {
   const [savingProof, setSavingProof] = useState(false);
   const [proofMessage, setProofMessage] = useState("");
 
-  async function lookupCode(targetCode: string) {
+  const lookupCode = useCallback(async (targetCode: string, targetToken: string) => {
     if (!targetCode.trim()) return;
     setLoading(true);
     setError("");
     setProofMessage("");
     try {
-      const res = await fetch(
-        `/api/enrollments?code=${encodeURIComponent(targetCode.trim())}`
-      );
+      const qs = new URLSearchParams({
+        code: targetCode.trim(),
+        ...(targetToken.trim() ? { token: targetToken.trim() } : {}),
+      });
+      const res = await fetch(`/api/enrollments?${qs.toString()}`);
       const data = await res.json();
       if (!res.ok) {
         setEnrollment(null);
-        setError(data.error || "Kode pendaftaran tidak ditemukan.");
+        setError(
+          data.error || "Pendaftaran tidak ditemukan atau token tidak valid."
+        );
       } else {
         setEnrollment(data.enrollment);
         setPaymentInfo(data.paymentInfo);
-        setProofNote(data.enrollment.paymentProofNote || "");
         setPaymentMethod(data.enrollment.paymentMethod || "TRANSFER");
       }
     } catch {
@@ -82,25 +87,27 @@ function CekPendaftaranContent() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
     if (initialCode) {
-      lookupCode(initialCode);
+      lookupCode(initialCode, initialToken);
     }
-  }, [initialCode]);
+  }, [initialCode, initialToken, lookupCode]);
 
   async function handleSubmitProof(e: React.FormEvent) {
     e.preventDefault();
     if (!enrollment) return;
     setSavingProof(true);
     setProofMessage("");
+    setError("");
     try {
       const res = await fetch(`/api/enrollments/${enrollment.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           registrationCode: enrollment.registrationCode,
+          lookupToken: token.trim(),
           paymentMethod,
           paymentProofNote: proofNote,
         }),
@@ -109,16 +116,7 @@ function CekPendaftaranContent() {
       if (!res.ok) {
         setError(data.error || "Gagal mengirim catatan bukti pembayaran.");
       } else {
-        setEnrollment((prev) =>
-          prev
-            ? {
-                ...prev,
-                paymentStatus: data.enrollment.paymentStatus,
-                paymentProofNote: data.enrollment.paymentProofNote,
-                paymentMethod: data.enrollment.paymentMethod,
-              }
-            : null
-        );
+        setEnrollment(data.enrollment);
         setProofMessage(
           "Catatan pembayaran dikirim! Menunggu verifikasi manual admin."
         );
@@ -146,52 +144,38 @@ function CekPendaftaranContent() {
         Cek Status Pendaftaran & Pembayaran
       </h1>
       <p className="mt-2 text-sm text-slate-600">
-        Masukkan kode pendaftaran Anda (contoh uji:{" "}
-        <button
-          type="button"
-          onClick={() => {
-            setCode("EDU-202612-001");
-            lookupCode("EDU-202612-001");
-          }}
-          className="font-mono font-semibold text-brand-600 underline"
-        >
-          EDU-202612-001
-        </button>{" "}
-        atau{" "}
-        <button
-          type="button"
-          onClick={() => {
-            setCode("EDU-202612-003");
-            lookupCode("EDU-202612-003");
-          }}
-          className="font-mono font-semibold text-brand-600 underline"
-        >
-          EDU-202612-003
-        </button>
-        ).
+        Masukkan kode pendaftaran dan token akses rahasia yang Anda terima saat
+        mendaftar (atau gunakan akun Anda di halaman Masuk).
       </p>
 
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          lookupCode(code);
+          lookupCode(code, token);
         }}
-        className="mt-6 flex gap-2"
+        className="mt-6 grid gap-3 sm:grid-cols-5"
       >
         <input
           type="text"
           value={code}
           onChange={(e) => setCode(e.target.value)}
-          placeholder="Masukkan kode pendaftaran (mis. EDU-202612-001)"
-          className="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-2.5 font-mono text-sm uppercase focus:border-brand-500 focus:outline-none"
+          placeholder="Kode pendaftaran (EDU-...)"
+          className="sm:col-span-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 font-mono text-sm uppercase focus:border-brand-500 focus:outline-none"
+        />
+        <input
+          type="text"
+          value={token}
+          onChange={(e) => setToken(e.target.value)}
+          placeholder="Token akses rahasia"
+          className="sm:col-span-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 font-mono text-sm focus:border-brand-500 focus:outline-none"
         />
         <button
           type="submit"
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-brand-700"
         >
           <Search className="h-4 w-4" />
-          {loading ? "Mencari..." : "Cek"}
+          {loading ? "..." : "Cek"}
         </button>
       </form>
 
@@ -211,6 +195,10 @@ function CekPendaftaranContent() {
               <h2 className="text-xl font-bold text-slate-900">
                 {enrollment.applicantName}
               </h2>
+              <p className="text-xs text-slate-500">
+                {enrollment.applicantEmailMasked} ·{" "}
+                {enrollment.applicantPhoneMasked}
+              </p>
             </div>
             <span
               className={`rounded-full px-3 py-1 text-xs font-bold ${statusMeta.color}`}
@@ -252,12 +240,6 @@ function CekPendaftaranContent() {
               </p>
             </div>
           </div>
-
-          {enrollment.adminNotes && (
-            <div className="rounded-xl bg-slate-50 p-3.5 text-xs text-slate-700">
-              <strong>Catatan Admin:</strong> {enrollment.adminNotes}
-            </div>
-          )}
 
           {canAccessClass && enrollment.course && (
             <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
@@ -321,6 +303,7 @@ function CekPendaftaranContent() {
                 <input
                   type="text"
                   required
+                  maxLength={300}
                   value={proofNote}
                   onChange={(e) => setProofNote(e.target.value)}
                   placeholder="Nama pengirim / referensi transfer"

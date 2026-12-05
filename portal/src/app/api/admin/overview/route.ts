@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { isMoodleIntegrationConfigured } from "@/lib/moodle";
 
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user || user.role !== "ADMIN") {
+  if (!user) {
+    return NextResponse.json({ error: "Autentikasi diperlukan." }, { status: 401 });
+  }
+  if (user.role !== "ADMIN") {
     return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
   }
 
@@ -19,6 +23,7 @@ export async function GET() {
     commissions,
     toeflAttempts,
     instructors,
+    moodleSyncLogs,
   ] = await Promise.all([
     prisma.siteSetting.findUnique({ where: { id: "default" } }),
     prisma.course.findMany({
@@ -38,7 +43,9 @@ export async function GET() {
     }),
     prisma.lmsPackage.findMany({ orderBy: { price: "asc" } }),
     prisma.contentPlan.findMany({ orderBy: { createdAt: "desc" } }),
-    prisma.roadmapMilestone.findMany({ orderBy: [{ track: "asc" }, { period: "asc" }] }),
+    prisma.roadmapMilestone.findMany({
+      orderBy: [{ track: "asc" }, { period: "asc" }],
+    }),
     prisma.commissionLedger.findMany({
       include: {
         promoter: { select: { id: true, name: true, referralCode: true } },
@@ -55,7 +62,11 @@ export async function GET() {
     prisma.toeflAttempt.findMany({ orderBy: { completedAt: "desc" }, take: 20 }),
     prisma.user.findMany({
       where: { role: "INSTRUCTOR" },
-      select: { id: true, name: true, email: true },
+      select: { id: true, name: true },
+    }),
+    prisma.moodleSyncLog.findMany({
+      orderBy: { createdAt: "desc" },
+      take: 25,
     }),
   ]);
 
@@ -85,6 +96,10 @@ export async function GET() {
       totalPaid,
       totalDemos,
       totalRevenue,
+    },
+    moodleIntegration: {
+      configured: isMoodleIntegrationConfigured(),
+      recentLogs: moodleSyncLogs,
     },
     courses,
     enrollments,

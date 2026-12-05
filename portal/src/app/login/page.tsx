@@ -2,30 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { KeyRound, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 
-const DEMO_ACCOUNTS = [
-  {
-    label: "Admin EduCore",
-    email: "admin@educore.id",
-    pass: "AdminEduCore2026!",
-  },
-  {
-    label: "Tim Promosi (ALYA10)",
-    email: "promo.alya@educore.id",
-    pass: "DemoEduCore2026!",
-  },
-  {
-    label: "Pengajar (TI)",
-    email: "pengajar.ti@educore.id",
-    pass: "DemoEduCore2026!",
-  },
-  {
-    label: "Peserta",
-    email: "peserta@educore.id",
-    pass: "DemoEduCore2026!",
-  },
-];
+const SHOW_DEV_HINT = process.env.NEXT_PUBLIC_ENABLE_DEMO_LOGIN === "true";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -72,7 +51,8 @@ export default function LoginPage() {
           </h1>
         </div>
         <p className="mt-1 text-xs text-slate-600">
-          Masuk sebagai Admin, Pengajar, Tim Promosi, atau Peserta.
+          Masuk menggunakan akun Admin, Pengajar, Tim Promosi, atau Peserta
+          yang terdaftar.
         </p>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
@@ -88,6 +68,7 @@ export default function LoginPage() {
             <input
               type="email"
               required
+              autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
@@ -100,6 +81,7 @@ export default function LoginPage() {
             <input
               type="password"
               required
+              autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
@@ -114,32 +96,12 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 border-t border-slate-100 pt-5">
-          <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
-            <KeyRound className="h-3.5 w-3.5" /> Akun Demo Cepat (Klik untuk
-            isi):
-          </p>
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                onClick={() => {
-                  setEmail(acc.email);
-                  setPassword(acc.pass);
-                }}
-                className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-2 text-left text-[11px] font-medium text-slate-700 hover:border-brand-400 hover:bg-brand-50"
-              >
-                <span className="block font-bold text-slate-900">
-                  {acc.label}
-                </span>
-                <span className="truncate text-[10px] text-slate-500">
-                  {acc.email}
-                </span>
-              </button>
-            ))}
+        {SHOW_DEV_HINT && (
+          <div className="mt-6 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-600">
+            Mode development aktif: gunakan akun hasil seed lokal dan kata
+            sandi yang dikonfigurasi pada environment Anda.
           </div>
-        </div>
+        )}
       </div>
     </div>
   );

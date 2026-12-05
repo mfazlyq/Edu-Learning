@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -11,12 +11,12 @@ model SiteSetting {
   id                            String   @id @default("default")
   businessName                  String   @default("EduCore")
   tagline                       String   @default("Pendampingan Belajar Digital, Tes Prediksi TOEFL & Layanan Instalasi dan Sewa LMS")
-  whatsappNumber                String   @default("6281234567890")
-  supportEmail                  String   @default("halo@educore.id")
-  bankName                      String   @default("BCA")
-  bankAccountNumber             String   @default("1234567890")
-  bankAccountName               String   @default("EduCore Digital Indonesia")
-  qrisLabel                     String   @default("QRIS EduCore Nusantara")
+  whatsappNumber                String   @default("6280000000000")
+  supportEmail                  String   @default("support@educore.local")
+  bankName                      String   @default("BANK-CONTOH")
+  bankAccountNumber             String   @default("0000000000")
+  bankAccountName               String   @default("EduCore Demo Account")
+  qrisLabel                     String   @default("QRIS EduCore Demo")
   moodleTrademarkNoticeAccepted Boolean  @default(false)
   targetLeads                   Int      @default(100)
   targetTrials                  Int      @default(40)
@@ -34,6 +34,8 @@ model User {
   passwordHash    String
   role            String             @default("STUDENT") // ADMIN | INSTRUCTOR | PROMOTER | STUDENT
   referralCode    String?            @unique
+  moodleUserId    Int?               @unique
+  moodleUsername  String?
   isMinor         Boolean            @default(false)
   guardianName    String?
   guardianPhone   String?
@@ -42,60 +44,71 @@ model User {
   coursesTaught   Course[]           @relation("InstructorCourses")
   referrals       Enrollment[]       @relation("ReferrerEnrollments")
   commissions     CommissionLedger[]
+  moodleSyncLogs  MoodleSyncLog[]
 }
 
 model Course {
-  id           String       @id @default(cuid())
-  slug         String       @unique
-  title        String
-  category     String // Akuntansi | Manajemen | Sistem Informasi | Teknik Informatika | Matematika | Bahasa Inggris | IPA | Custom
-  audience     String // Siswa | Mahasiswa | Siswa & Mahasiswa
-  description  String
-  syllabus     String // JSON array of topics
-  learningMode String // FULL_SELF_STUDY | MIX_TATAP_MAYA | FULL_TATAP_MAYA
-  priceSingle  Int
-  pricePackage Int
-  trialAvailable Boolean    @default(true)
-  livePlatform String       @default("Google Meet") // Google Meet | Zoom | BigBlueButton (Coming Soon)
-  liveLink     String?
-  lmsCourseUrl String?
-  scheduleNote String
-  instructorId String?
-  instructor   User?        @relation("InstructorCourses", fields: [instructorId], references: [id])
-  isActive     Boolean      @default(true)
-  createdAt    DateTime     @default(now())
-  enrollments  Enrollment[]
+  id             String          @id @default(cuid())
+  slug           String          @unique
+  title          String
+  category       String // Akuntansi | Manajemen | Sistem Informasi | Teknik Informatika | Matematika | Bahasa Inggris | IPA | Custom
+  audience       String // Siswa | Mahasiswa | Siswa & Mahasiswa
+  description    String
+  syllabus       String // JSON array of topics
+  learningMode   String // FULL_SELF_STUDY | MIX_TATAP_MAYA | FULL_TATAP_MAYA
+  priceSingle    Int
+  pricePackage   Int
+  trialAvailable Boolean         @default(true)
+  livePlatform   String          @default("Google Meet") // Google Meet | Zoom | BigBlueButton (Coming Soon)
+  liveLink       String?
+  lmsCourseUrl   String?
+  moodleCourseId Int?
+  scheduleNote   String
+  instructorId   String?
+  instructor     User?           @relation("InstructorCourses", fields: [instructorId], references: [id])
+  isActive       Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  enrollments    Enrollment[]
+  moodleSyncLogs MoodleSyncLog[]
 }
 
 model Enrollment {
-  id               String             @id @default(cuid())
-  registrationCode String             @unique
-  serviceType      String // CLASS_SINGLE | CLASS_PACKAGE | FREE_TRIAL | CUSTOM_REQUEST | TOEFL_PREDICTION
-  courseId         String?
-  course           Course?            @relation(fields: [courseId], references: [id])
-  requestedTopic   String?
-  preferredMode    String             @default("MIX_TATAP_MAYA") // FULL_SELF_STUDY | MIX_TATAP_MAYA | FULL_TATAP_MAYA
-  applicantName    String
-  applicantEmail   String
-  applicantPhone   String
-  applicantRole    String             @default("Mahasiswa") // Siswa | Mahasiswa | Umum
-  isMinor          Boolean            @default(false)
-  guardianName     String?
-  guardianPhone    String?
-  guardianConsent  Boolean            @default(false)
-  antiJokiAgreed   Boolean            @default(true)
-  privacyAgreed    Boolean            @default(true)
-  referralCodeUsed String?
-  referrerId       String?
-  referrer         User?              @relation("ReferrerEnrollments", fields: [referrerId], references: [id])
-  amountDue        Int                @default(0)
-  paymentMethod    String             @default("TRANSFER") // TRANSFER | QRIS | FREE_TRIAL
-  paymentProofNote String?
-  paymentStatus    String             @default("PENDING_PAYMENT") // FREE | PENDING_PAYMENT | WAITING_VERIFICATION | VERIFIED | REJECTED
-  verifiedAt       DateTime?
-  adminNotes       String?
-  createdAt        DateTime           @default(now())
-  commissions      CommissionLedger[]
+  id                String             @id @default(cuid())
+  registrationCode  String             @unique
+  lookupTokenHash   String?            @unique
+  serviceType       String // CLASS_SINGLE | CLASS_PACKAGE | FREE_TRIAL | CUSTOM_REQUEST | TOEFL_PREDICTION
+  courseId          String?
+  course            Course?            @relation(fields: [courseId], references: [id])
+  requestedTopic    String?
+  preferredMode     String             @default("MIX_TATAP_MAYA") // FULL_SELF_STUDY | MIX_TATAP_MAYA | FULL_TATAP_MAYA
+  applicantName     String
+  applicantEmail    String
+  applicantPhone    String
+  applicantRole     String             @default("Mahasiswa") // Siswa | Mahasiswa | Umum
+  isMinor           Boolean            @default(false)
+  guardianName      String?
+  guardianPhone     String?
+  guardianConsent   Boolean            @default(false)
+  antiJokiAgreed    Boolean            @default(true)
+  privacyAgreed     Boolean            @default(true)
+  referralCodeUsed  String?
+  referrerId        String?
+  referrer          User?              @relation("ReferrerEnrollments", fields: [referrerId], references: [id])
+  amountDue         Int                @default(0)
+  paymentMethod     String             @default("TRANSFER") // TRANSFER | QRIS | FREE_TRIAL
+  paymentProofNote  String?
+  paymentStatus     String             @default("PENDING_PAYMENT") // FREE | PENDING_PAYMENT | WAITING_VERIFICATION | VERIFIED | REJECTED
+  verifiedAt        DateTime?
+  adminNotes        String?
+  moodleEnrolStatus String             @default("NOT_SYNCED") // NOT_SYNCED | PENDING_CONFIG | SYNCED | UNENROLLED | FAILED
+  moodleSyncedAt    DateTime?
+  moodleSyncError   String?
+  createdAt         DateTime           @default(now())
+  commissions       CommissionLedger[]
+  moodleSyncLogs    MoodleSyncLog[]
+
+  @@index([applicantEmail])
+  @@index([paymentStatus])
 }
 
 model LmsPackage {
@@ -138,6 +151,7 @@ model InstitutionLead {
 model ToeflAttempt {
   id               String   @id @default(cuid())
   certificateCode  String   @unique
+  verificationHash String?  @unique
   participantName  String
   participantEmail String
   enrollmentCode   String?
@@ -180,4 +194,34 @@ model CommissionLedger {
   amount       Int
   status       String     @default("PENDING") // PENDING | PAID
   createdAt    DateTime   @default(now())
+
+  @@unique([enrollmentId])
+}
+
+model MoodleSyncLog {
+  id           String      @id @default(cuid())
+  action       String // PROVISION_USER | ENROL_USER | UNENROL_USER | FETCH_PROGRESS
+  status       String // SUCCESS | PENDING_CONFIG | FAILED
+  detail       String
+  userId       String?
+  user         User?       @relation(fields: [userId], references: [id])
+  courseId     String?
+  course       Course?     @relation(fields: [courseId], references: [id])
+  enrollmentId String?
+  enrollment   Enrollment? @relation(fields: [enrollmentId], references: [id])
+  createdAt    DateTime    @default(now())
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorRole  String?
+  action     String
+  targetType String
+  targetId   String?
+  ipAddress  String?
+  metadata   String?
+  createdAt  DateTime @default(now())
+
+  @@index([action, createdAt])
 }

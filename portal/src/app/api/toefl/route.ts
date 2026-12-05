@@ -1,26 +1,43 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { hashLookupToken } from "@/lib/auth";
+import { toPublicToeflVerificationDto } from "@/lib/dto";
 import {
   TOEFL_SIMULATION_QUESTIONS,
   computeToeflSectionScore,
   computeToeflTotalScore,
 } from "@/lib/constants";
+import {
+  checkRateLimit,
+  getClientIp,
+  rateLimitExceededResponse,
+} from "@/lib/rate-limit";
+import { cleanText, isValidEmail, parseJsonObject } from "@/lib/validation";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const code = searchParams.get("code")?.trim().toUpperCase();
 
   if (code) {
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(`toefl-lookup:${ip}`, 30, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      return rateLimitExceededResponse(limit.retryAfterSeconds);
+    }
+
     const attempt = await prisma.toeflAttempt.findUnique({
       where: { certificateCode: code },
     });
     if (!attempt) {
       return NextResponse.json(
-        { error: "Sertifikat tidak ditemukan." },
+        { error: "Sertifikat simulasi tidak ditemukan." },
         { status: 404 }
       );
     }
-    return NextResponse.json({ attempt });
+    return NextResponse.json({
+      attempt: toPublicToeflVerificationDto(attempt),
+    });
   }
 
   return NextResponse.json({
@@ -36,22 +53,52 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const participantName = String(body.participantName || "").trim();
-    const participantEmail = String(body.participantEmail || "")
-      .trim()
-      .toLowerCase();
-    const enrollmentCode = body.enrollmentCode
-      ? String(body.enrollmentCode).trim().toUpperCase()
-      : null;
-    const answers = (body.answers || {}) as Record<string, number>;
+    const ip = getClientIp(req);
+    const limit = checkRateLimit(`toefl-submit:${ip}`, 10, 15 * 60 * 1000);
+    if (!limit.allowed) {
+      return rateLimitExceededResponse(limit.retryAfterSeconds);
+    }
 
-    if (!participantName || !participantEmail) {
+    const bodyRes = await parseJsonObject(req, 16_384);
+    if (!bodyRes.ok) {
       return NextResponse.json(
-        { error: "Nama lengkap dan email peserta wajib diisi." },
+        { error: bodyRes.error },
+        { status: bodyRes.status }
+      );
+    }
+    const body = bodyRes.data;
+
+    const participantName = cleanText(body.participantName, 120);
+    const participantEmailRaw = cleanText(body.participantEmail, 160);
+    const enrollmentCode =
+      typeof body.enrollmentCode === "string" && body.enrollmentCode.trim()
+        ? cleanText(body.enrollmentCode.toUpperCase(), 40)
+        : null;
+
+    if (
+      !participantName ||
+      !participantEmailRaw ||
+      !isValidEmail(participantEmailRaw.toLowerCase())
+    ) {
+      return NextResponse.json(
+        { error: "Nama lengkap dan email valid peserta wajib diisi." },
         { status: 400 }
       );
     }
+    const participantEmail = participantEmailRaw.toLowerCase();
+
+    const rawAnswers = body.answers;
+    if (
+      !rawAnswers ||
+      typeof rawAnswers !== "object" ||
+      Array.isArray(rawAnswers)
+    ) {
+      return NextResponse.json(
+        { error: "Format jawaban tidak valid." },
+        { status: 400 }
+      );
+    }
+    const answers = rawAnswers as Record<string, unknown>;
 
     const listeningQs = TOEFL_SIMULATION_QUESTIONS.filter(
       (q) => q.section === "LISTENING"
@@ -91,12 +138,14 @@ export async function POST(req: Request) {
       readingScore
     );
 
-    const randomCode = Math.floor(1000 + Math.random() * 9000);
-    const certificateCode = `TOEFL-SIM-${new Date().getFullYear()}-${randomCode}`;
+    const randomHex = crypto.randomBytes(4).toString("hex").toUpperCase();
+    const certificateCode = `TOEFL-SIM-${new Date().getFullYear()}-${randomHex}`;
+    const verificationHash = hashLookupToken(crypto.randomBytes(24).toString("hex"));
 
     const attempt = await prisma.toeflAttempt.create({
       data: {
         certificateCode,
+        verificationHash,
         participantName,
         participantEmail,
         enrollmentCode,
@@ -114,16 +163,32 @@ export async function POST(req: Request) {
       id: q.id,
       section: q.section,
       prompt: q.prompt,
-      selectedIndex: answers[q.id] ?? -1,
+      selectedIndex:
+        typeof answers[q.id] === "number" ? (answers[q.id] as number) : -1,
       answerIndex: q.answerIndex,
       isCorrect: answers[q.id] === q.answerIndex,
       explanation: q.explanation,
       correctOption: q.options[q.answerIndex],
     }));
 
-    return NextResponse.json({ attempt, review }, { status: 201 });
+    return NextResponse.json(
+      {
+        attempt: {
+          ...toPublicToeflVerificationDto(attempt),
+          participantName: attempt.participantName,
+          listeningCorrect: attempt.listeningCorrect,
+          structureCorrect: attempt.structureCorrect,
+          readingCorrect: attempt.readingCorrect,
+        },
+        review,
+      },
+      { status: 201 }
+    );
   } catch (err) {
-    console.error("Submit TOEFL error:", err);
+    console.error(
+      "Submit TOEFL error:",
+      err instanceof Error ? err.message : "unknown"
+    );
     return NextResponse.json(
       { error: "Gagal memproses hasil simulasi TOEFL." },
       { status: 500 }

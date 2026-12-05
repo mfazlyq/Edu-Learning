@@ -24,8 +24,8 @@ export default async function RootLayout({
   ]);
 
   const businessName = setting?.businessName || "EduCore";
-  const supportEmail = setting?.supportEmail || "halo@educore.id";
-  const whatsappNumber = setting?.whatsappNumber || "6281234567890";
+  const supportEmail = setting?.supportEmail || "support@educore.local";
+  const whatsappNumber = setting?.whatsappNumber || "6280000000000";
 
   return (
     <html lang="id">

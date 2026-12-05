@@ -31,11 +31,11 @@ export default async function DaftarPage({
   ]);
 
   const paymentInfo = {
-    bankName: setting?.bankName || "BCA",
-    bankAccountNumber: setting?.bankAccountNumber || "1234567890",
-    bankAccountName: setting?.bankAccountName || "EduCore Digital Indonesia",
-    qrisLabel: setting?.qrisLabel || "QRIS EduCore Nusantara",
-    whatsappNumber: setting?.whatsappNumber || "6281234567890",
+    bankName: setting?.bankName || "BANK-CONTOH",
+    bankAccountNumber: setting?.bankAccountNumber || "0000000000",
+    bankAccountName: setting?.bankAccountName || "EduCore Demo Account",
+    qrisLabel: setting?.qrisLabel || "QRIS EduCore Demo",
+    whatsappNumber: setting?.whatsappNumber || "6280000000000",
   };
 
   return (

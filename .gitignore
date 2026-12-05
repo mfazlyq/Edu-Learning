@@ -3,25 +3,43 @@ node_modules/
 portal/node_modules/
 portal/.next/
 portal/out/
+*.tsbuildinfo
+portal/next-env.d.ts
 
-# Environment & Local Database
+# Environment & Secrets (tetap izinkan .env.example)
 .env
-.env*.local
-portal/.env
-portal/prisma/dev.db
-portal/prisma/dev.db-journal
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
 
-# Moodle 5.3 LTS Runtime, Source Clone & Tenant Data
+# Local SQLite & Database Files
+*.db
+*.db-journal
+*.db-bak
+portal/prisma/*.db
+portal/prisma/*.db-journal
+portal/prisma/*.db.bak
+
+# Moodle 5.3 LTS Runtime, Source Clone, Backups & Tenant Isolation
 infra/moodle-src/
 infra/moodledata/
 infra/backups/
-infra/certs/
+backups/
+infra/tenants/
 infra/scripts/tenants/
+infra/certs/
+*.sql
+!portal/prisma/migrations/**/*.sql
+*.sql.gz
+*.tar.gz
+*.pem
+*.key
+*.crt
 
-# Logs & OS Files
+# Logs, Cache & OS Files
 *.log
-*.tsbuildinfo
-portal/next-env.d.ts
 npm-debug.log*
 .DS_Store
 Thumbs.db

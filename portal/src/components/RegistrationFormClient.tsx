@@ -9,7 +9,7 @@ import {
   buildWhatsAppUrl,
   formatRupiah,
 } from "@/lib/constants";
-import { CheckCircle2, MessageCircle, ShieldAlert } from "lucide-react";
+import { CheckCircle2, KeyRound, MessageCircle, ShieldAlert } from "lucide-react";
 
 interface CourseOption {
   id: string;
@@ -73,6 +73,7 @@ export default function RegistrationFormClient({
   const [error, setError] = useState("");
   const [createdResult, setCreatedResult] = useState<{
     registrationCode: string;
+    lookupToken: string;
     amountDue: number;
     paymentStatus: string;
     applicantName: string;
@@ -133,7 +134,14 @@ export default function RegistrationFormClient({
       if (!res.ok) {
         setError(data.error || "Gagal mengirim pendaftaran.");
       } else {
-        setCreatedResult(data.enrollment);
+        setCreatedResult({
+          registrationCode: data.enrollment.registrationCode,
+          lookupToken: data.lookupToken,
+          amountDue: data.enrollment.amountDue,
+          paymentStatus: data.enrollment.paymentStatus,
+          applicantName: data.enrollment.applicantName,
+          serviceType: data.enrollment.serviceType,
+        });
       }
     } catch {
       setError("Koneksi bermasalah. Silakan coba kembali.");
@@ -159,19 +167,31 @@ export default function RegistrationFormClient({
               Pendaftaran Berhasil Disimpan!
             </h2>
             <p className="text-sm text-slate-600">
-              Simpan kode pendaftaran Anda untuk mengecek status & akses kelas.
+              Simpan kode pendaftaran dan token akses rahasia Anda untuk
+              mengecek status & mengirim bukti bayar.
             </p>
           </div>
         </div>
 
-        <div className="mt-6 rounded-xl bg-slate-900 p-5 text-white">
-          <p className="text-xs uppercase tracking-wider text-slate-400">
-            Kode Pendaftaran Anda
-          </p>
-          <p className="mt-1 font-mono text-2xl font-bold tracking-wide">
-            {createdResult.registrationCode}
-          </p>
-          <p className="mt-2 text-xs text-slate-300">
+        <div className="mt-6 space-y-3 rounded-xl bg-slate-900 p-5 text-white">
+          <div>
+            <p className="text-xs uppercase tracking-wider text-slate-400">
+              Kode Pendaftaran Anda
+            </p>
+            <p className="mt-1 font-mono text-2xl font-bold tracking-wide">
+              {createdResult.registrationCode}
+            </p>
+          </div>
+          <div className="border-t border-slate-700 pt-3">
+            <p className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-amber-300">
+              <KeyRound className="h-3.5 w-3.5" /> Token Akses Rahasia (Simpan,
+              tidak ditampilkan ulang)
+            </p>
+            <p className="mt-1 break-all font-mono text-xs text-slate-100">
+              {createdResult.lookupToken}
+            </p>
+          </div>
+          <p className="text-xs text-slate-300">
             Total Tagihan:{" "}
             <strong className="text-white">
               {createdResult.amountDue === 0
@@ -213,7 +233,9 @@ export default function RegistrationFormClient({
             Konfirmasi ke WhatsApp Admin
           </a>
           <Link
-            href={`/cek-pendaftaran?code=${createdResult.registrationCode}`}
+            href={`/cek-pendaftaran?code=${encodeURIComponent(
+              createdResult.registrationCode
+            )}&token=${encodeURIComponent(createdResult.lookupToken)}`}
             className="rounded-xl border border-slate-300 bg-white px-5 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
           >
             Cek Status / Kirim Bukti Bayar
@@ -289,6 +311,7 @@ export default function RegistrationFormClient({
               <input
                 type="text"
                 required
+                maxLength={250}
                 placeholder="Contoh: Basis Data Lanjut / Akuntansi Biaya"
                 value={requestedTopic}
                 onChange={(e) => setRequestedTopic(e.target.value)}
@@ -341,6 +364,7 @@ export default function RegistrationFormClient({
             <input
               type="text"
               required
+              maxLength={120}
               value={applicantName}
               onChange={(e) => setApplicantName(e.target.value)}
               placeholder="Nama peserta"
@@ -368,6 +392,7 @@ export default function RegistrationFormClient({
             <input
               type="email"
               required
+              maxLength={160}
               value={applicantEmail}
               onChange={(e) => setApplicantEmail(e.target.value)}
               placeholder="email@contoh.com"
@@ -381,15 +406,15 @@ export default function RegistrationFormClient({
             <input
               type="text"
               required
+              maxLength={20}
               value={applicantPhone}
               onChange={(e) => setApplicantPhone(e.target.value)}
-              placeholder="0812xxxxxxxx"
+              placeholder="08xxxxxxxxxx"
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
             />
           </div>
         </div>
 
-        {/* Minor consent */}
         <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
           <label className="flex items-center gap-2.5 text-sm font-medium text-slate-800">
             <input
@@ -410,6 +435,7 @@ export default function RegistrationFormClient({
                 <input
                   type="text"
                   required={isMinor}
+                  maxLength={120}
                   value={guardianName}
                   onChange={(e) => setGuardianName(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -422,6 +448,7 @@ export default function RegistrationFormClient({
                 <input
                   type="text"
                   required={isMinor}
+                  maxLength={20}
                   value={guardianPhone}
                   onChange={(e) => setGuardianPhone(e.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
@@ -455,9 +482,10 @@ export default function RegistrationFormClient({
             </label>
             <input
               type="text"
+              maxLength={32}
               value={referralCodeUsed}
               onChange={(e) => setReferralCodeUsed(e.target.value)}
-              placeholder="Contoh: ALYA10"
+              placeholder="Contoh: PROMO10"
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 font-mono text-sm uppercase"
             />
           </div>
@@ -494,9 +522,10 @@ export default function RegistrationFormClient({
               </label>
               <input
                 type="text"
+                maxLength={300}
                 value={paymentProofNote}
                 onChange={(e) => setPaymentProofNote(e.target.value)}
-                placeholder="Misal: Transfer BCA a.n. Budi"
+                placeholder="Misal: Transfer a.n. Nama Pengirim"
                 className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm"
               />
             </div>

@@ -21,7 +21,7 @@ export default async function LmsPage() {
     prisma.siteSetting.findUnique({ where: { id: "default" } }),
   ]);
 
-  const whatsappNumber = setting?.whatsappNumber || "6281234567890";
+  const whatsappNumber = setting?.whatsappNumber || "6280000000000";
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
