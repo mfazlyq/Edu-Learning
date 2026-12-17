@@ -1,15 +1,18 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   LEARNING_MODES,
   PAYMENT_STATUS_LABELS,
   SERVICE_TYPE_LABELS,
-  buildWhatsAppUrl,
   formatRupiah,
 } from "@/lib/constants";
-import { ExternalLink, MessageCircle, Search } from "lucide-react";
+import { Award, ExternalLink, Search } from "lucide-react";
+import PaymentInstructionCard, {
+  type PublicPaymentInfo,
+} from "@/components/PaymentInstructionCard";
 
 interface EnrollmentDetail {
   id: string;
@@ -35,12 +38,12 @@ interface EnrollmentDetail {
   } | null;
 }
 
-interface PaymentInfo {
-  bankName: string;
-  bankAccountNumber: string;
-  bankAccountName: string;
-  qrisLabel: string;
-  whatsappNumber: string;
+interface ToeflQuotaInfo {
+  attemptsUsed: number;
+  maxAttempts: number;
+  attemptsRemaining: number;
+  lockedPackId: string | null;
+  bestScore: number | null;
 }
 
 function CekPendaftaranContent() {
@@ -53,7 +56,8 @@ function CekPendaftaranContent() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [enrollment, setEnrollment] = useState<EnrollmentDetail | null>(null);
-  const [paymentInfo, setPaymentInfo] = useState<PaymentInfo | null>(null);
+  const [toeflQuota, setToeflQuota] = useState<ToeflQuotaInfo | null>(null);
+  const [paymentInfo, setPaymentInfo] = useState<PublicPaymentInfo | null>(null);
 
   const [proofNote, setProofNote] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("TRANSFER");
@@ -74,11 +78,13 @@ function CekPendaftaranContent() {
       const data = await res.json();
       if (!res.ok) {
         setEnrollment(null);
+        setToeflQuota(null);
         setError(
           data.error || "Pendaftaran tidak ditemukan atau token tidak valid."
         );
       } else {
         setEnrollment(data.enrollment);
+        setToeflQuota(data.toeflQuota || null);
         setPaymentInfo(data.paymentInfo);
         setPaymentMethod(data.enrollment.paymentMethod || "TRANSFER");
       }
@@ -275,42 +281,83 @@ function CekPendaftaranContent() {
             </div>
           )}
 
-          {!canAccessClass && enrollment.amountDue > 0 && (
-            <form
-              onSubmit={handleSubmitProof}
-              className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4"
-            >
-              <h3 className="text-sm font-bold text-blue-950">
-                Kirim / Perbarui Bukti Pembayaran
-              </h3>
-              {paymentInfo && (
-                <p className="text-xs text-blue-900">
-                  Transfer ke {paymentInfo.bankName}{" "}
-                  <strong>{paymentInfo.bankAccountNumber}</strong> a.n.{" "}
-                  {paymentInfo.bankAccountName} atau{" "}
-                  <strong>{paymentInfo.qrisLabel}</strong>.
-                </p>
-              )}
-              <div className="grid gap-3 sm:grid-cols-3">
-                <select
-                  value={paymentMethod}
-                  onChange={(e) => setPaymentMethod(e.target.value)}
-                  className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs"
-                >
-                  <option value="TRANSFER">Transfer Bank</option>
-                  <option value="QRIS">QRIS</option>
-                </select>
-                <input
-                  type="text"
-                  required
-                  maxLength={300}
-                  value={proofNote}
-                  onChange={(e) => setProofNote(e.target.value)}
-                  placeholder="Nama pengirim / referensi transfer"
-                  className="sm:col-span-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs"
-                />
+          {canAccessClass &&
+            enrollment.serviceType === "TOEFL_PREDICTION" &&
+            toeflQuota && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="flex items-center gap-2 text-sm font-bold text-emerald-950">
+                      <Award className="h-4 w-4 text-emerald-700" />
+                      Akses Ujian TOEFL ITP Prediction Test Aktif
+                    </h3>
+                    <p className="mt-1 text-xs text-emerald-800">
+                      Kesempatan terpakai:{" "}
+                      <strong>
+                        {toeflQuota.attemptsUsed}/{toeflQuota.maxAttempts}
+                      </strong>{" "}
+                      · Sisa kesempatan:{" "}
+                      <strong>{toeflQuota.attemptsRemaining}x</strong>
+                      {toeflQuota.bestScore
+                        ? ` · Nilai Tertinggi: ${toeflQuota.bestScore}`
+                        : ""}
+                    </p>
+                  </div>
+                  <Link
+                    href={`/toefl?regCode=${encodeURIComponent(
+                      enrollment.registrationCode
+                    )}&regToken=${encodeURIComponent(token.trim())}`}
+                    className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                  >
+                    {toeflQuota.attemptsRemaining > 0
+                      ? "Mulai / Lanjutkan Ujian →"
+                      : "Lihat Sertifikat Nilai Tertinggi →"}
+                  </Link>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+            )}
+
+          {!canAccessClass && enrollment.amountDue > 0 && (
+            <div className="space-y-4">
+              {paymentInfo && (
+                <PaymentInstructionCard
+                  paymentInfo={paymentInfo}
+                  amountDue={enrollment.amountDue}
+                  registrationCode={enrollment.registrationCode}
+                  applicantName={enrollment.applicantName}
+                  serviceLabel={
+                    SERVICE_TYPE_LABELS[enrollment.serviceType] ||
+                    enrollment.serviceType
+                  }
+                />
+              )}
+
+              <form
+                onSubmit={handleSubmitProof}
+                className="space-y-3 rounded-xl border border-blue-200 bg-blue-50/70 p-4"
+              >
+                <h3 className="text-sm font-bold text-blue-950">
+                  Kirim / Perbarui Catatan Bukti Pembayaran
+                </h3>
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <select
+                    value={paymentMethod}
+                    onChange={(e) => setPaymentMethod(e.target.value)}
+                    className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs"
+                  >
+                    <option value="TRANSFER">Transfer Bank</option>
+                    <option value="QRIS">QRIS</option>
+                  </select>
+                  <input
+                    type="text"
+                    required
+                    maxLength={300}
+                    value={proofNote}
+                    onChange={(e) => setProofNote(e.target.value)}
+                    placeholder="Nama pengirim / referensi transfer"
+                    className="sm:col-span-2 rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
                 <button
                   type="submit"
                   disabled={savingProof}
@@ -318,27 +365,13 @@ function CekPendaftaranContent() {
                 >
                   {savingProof ? "Mengirim..." : "Kirim Catatan Pembayaran"}
                 </button>
-                {paymentInfo && (
-                  <a
-                    href={buildWhatsAppUrl(
-                      paymentInfo.whatsappNumber,
-                      `Halo Admin, konfirmasi pembayaran ${enrollment.registrationCode} a.n. ${enrollment.applicantName} (${proofNote})`
-                    )}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    Kirim Bukti via WhatsApp
-                  </a>
+                {proofMessage && (
+                  <p className="text-xs font-semibold text-emerald-700">
+                    {proofMessage}
+                  </p>
                 )}
-              </div>
-              {proofMessage && (
-                <p className="text-xs font-semibold text-emerald-700">
-                  {proofMessage}
-                </p>
-              )}
-            </form>
+              </form>
+            </div>
           )}
         </div>
       )}

@@ -11,8 +11,142 @@ body {
   color: #0f172a;
 }
 
+@keyframes dlFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes dlFloatSlow {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes dlMarquee {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes dlCircuitDash {
+  0% {
+    stroke-dashoffset: 160;
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.75;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0.2;
+  }
+}
+
+@keyframes dlSweep {
+  0% {
+    transform: translate3d(-100%, 0, 0);
+  }
+  100% {
+    transform: translate3d(200%, 0, 0);
+  }
+}
+
+.dl-fade-up {
+  animation: dlFadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dl-float-slow {
+  animation: dlFloatSlow 5.5s ease-in-out infinite;
+}
+
+.dl-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: dlMarquee 30s linear infinite;
+}
+
+.dl-marquee-wrap:hover .dl-marquee-track {
+  animation-play-state: paused;
+}
+
+.dl-circuit-line {
+  stroke-dasharray: 80 80;
+  animation: dlCircuitDash 6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dl-fade-up,
+  .dl-float-slow,
+  .dl-marquee-track,
+  .dl-circuit-line {
+    animation: none !important;
+  }
+}
+
+@page {
+  size: A4 landscape;
+  margin: 5mm;
+}
+
 @media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    background-color: #ffffff !important;
+  }
+
+  main {
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
   .no-print {
+    display: none !important;
+  }
+
+  .print-page-container,
+  .print-cert-outer {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .print-certificate-sheet {
+    width: 285mm !important;
+    height: 189.8mm !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    page-break-after: avoid !important;
+  }
+
+  .print-preview-locked {
     display: none !important;
   }
 }

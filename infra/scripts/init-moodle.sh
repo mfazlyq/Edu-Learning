@@ -40,7 +40,7 @@ if [ ! -f /var/www/html/config.php ]; then
     --shortname="EduCore" \
     --adminuser="${MOODLE_ADMIN_USER:-admin}" \
     --adminpass="${MOODLE_ADMIN_PASS}" \
-    --adminemail="${MOODLE_ADMIN_EMAIL:-admin@educore.local}" \
+    --adminemail="${MOODLE_ADMIN_EMAIL:-admin@example.com}" \
     --non-interactive \
     --agree-license
 

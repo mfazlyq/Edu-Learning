@@ -1,5 +1,16 @@
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { resolveFeatureFlags } from "@/lib/features";
+import {
+  TOEFL_PRICE_DEFAULT,
+  buildWhatsAppUrl,
+  formatRupiah,
+} from "@/lib/constants";
+import { MessageCircle } from "lucide-react";
 import RegistrationFormClient from "@/components/RegistrationFormClient";
+import FeatureUnavailableView, {
+  AdminPreviewBanner,
+} from "@/components/FeatureUnavailableView";
 
 export const dynamic = "force-dynamic";
 
@@ -14,7 +25,7 @@ export default async function DaftarPage({
 }) {
   const params = await searchParams;
 
-  const [courses, setting] = await Promise.all([
+  const [courses, setting, user] = await Promise.all([
     prisma.course.findMany({
       where: { isActive: true },
       select: {
@@ -28,36 +39,96 @@ export default async function DaftarPage({
       orderBy: { createdAt: "asc" },
     }),
     prisma.siteSetting.findUnique({ where: { id: "default" } }),
+    getCurrentUser(),
   ]);
 
+  const businessName =
+    setting?.businessName || "PT. Digilearn Technology Indonesia";
+  const whatsappNumber = setting?.whatsappNumber || "6280000000000";
+  const features = resolveFeatureFlags(setting);
+  const isAdmin = user?.role === "ADMIN";
+
+  if (!features.enableToefl && !features.enableOnlineClasses && !isAdmin) {
+    return (
+      <FeatureUnavailableView
+        featureName="Pendaftaran Program"
+        businessName={businessName}
+        whatsappNumber={whatsappNumber}
+        enableToefl={false}
+      />
+    );
+  }
+
   const paymentInfo = {
-    bankName: setting?.bankName || "BANK-CONTOH",
+    bankName: setting?.bankName || "BCA",
     bankAccountNumber: setting?.bankAccountNumber || "0000000000",
-    bankAccountName: setting?.bankAccountName || "EduCore Demo Account",
-    qrisLabel: setting?.qrisLabel || "QRIS EduCore Demo",
-    whatsappNumber: setting?.whatsappNumber || "6280000000000",
+    bankAccountName:
+      setting?.bankAccountName || "PT. Digilearn Technology Indonesia",
+    qrisLabel: setting?.qrisLabel || "QRIS PT. Digilearn Technology Indonesia",
+    qrisPayload: setting?.qrisPayload || null,
+    whatsappNumber,
   };
 
-  return (
-    <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
-          Formulir Pendaftaran Peserta
-        </h1>
-        <p className="mt-2 text-sm text-slate-600">
-          Daftar kelas percobaan gratis, kelas reguler, request materi khusus,
-          atau TOEFL ITP Prediction Test. Pembayaran diverifikasi manual via
-          Transfer/QRIS & WhatsApp.
-        </p>
-      </div>
+  const allowClasses = features.enableOnlineClasses || isAdmin;
+  const allowToefl = features.enableToefl || isAdmin;
 
-      <RegistrationFormClient
-        courses={courses}
-        paymentInfo={paymentInfo}
-        initialCourseId={params.courseId}
-        initialServiceType={params.serviceType}
-        initialRef={params.ref}
-      />
-    </div>
+  const quickWaDaftarUrl = buildWhatsAppUrl(
+    whatsappNumber,
+    `Halo Admin ${businessName}, saya ingin mendaftar TOEFL ITP® Prediction Test (${formatRupiah(
+      TOEFL_PRICE_DEFAULT
+    )} — termasuk E-Book 5 Bab & 2x kesempatan tes). Mohon dibantu proses pendaftarannya.`
+  );
+
+  return (
+    <>
+      {!features.enableToefl && !features.enableOnlineClasses && isAdmin && (
+        <AdminPreviewBanner featureLabel="Formulir Pendaftaran (/daftar)" />
+      )}
+      <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="mb-8">
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+            Formulir Pendaftaran Peserta
+          </h1>
+          <p className="mt-2 text-sm text-slate-600">
+            {allowClasses
+              ? "Daftar kelas percobaan gratis, kelas reguler, request materi khusus, atau TOEFL ITP Prediction Test. Pembayaran diverifikasi manual via Transfer/QRIS & WhatsApp."
+              : "Daftar TOEFL ITP® Prediction Test bersertifikat PT. Digilearn Technology Indonesia (2x kesempatan ujian). Pembayaran diverifikasi admin via Transfer BCA / QRIS."}
+          </p>
+        </div>
+
+        {/* Opsi Pendaftaran Cepat via WhatsApp Admin */}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-emerald-200 bg-emerald-50/80 p-5">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wider text-emerald-800">
+              Pendaftaran Cepat via WhatsApp Admin
+            </p>
+            <p className="mt-1 text-xs leading-relaxed text-emerald-950 sm:text-sm">
+              Ingin dibantu daftar langsung oleh admin? Klik tombol di samping
+              untuk mendaftar &amp; konfirmasi via WhatsApp, atau isi formulir
+              otomatis di bawah ini.
+            </p>
+          </div>
+          <a
+            href={quickWaDaftarUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+          >
+            <MessageCircle className="h-4 w-4" />
+            Daftar via WhatsApp Admin
+          </a>
+        </div>
+
+        <RegistrationFormClient
+          courses={courses}
+          paymentInfo={paymentInfo}
+          initialCourseId={params.courseId}
+          initialServiceType={params.serviceType}
+          initialRef={params.ref}
+          allowClasses={allowClasses}
+          allowToefl={allowToefl}
+        />
+      </div>
+    </>
   );
 }

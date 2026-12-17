@@ -1,7 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { cleanText, parseJsonObject } from "@/lib/validation";
+import {
+  VALID_COMMISSION_STATUSES,
+  assertAllowedKeys,
+  cleanText,
+  parseEnum,
+  parseJsonObject,
+} from "@/lib/validation";
+
+const ALLOWED_COMMISSION_PATCH_KEYS = new Set(["id", "status"]);
 
 export async function PATCH(req: Request) {
   const user = await getCurrentUser();
@@ -20,14 +28,32 @@ export async function PATCH(req: Request) {
         { status: bodyRes.status }
       );
     }
+
+    const keyCheck = assertAllowedKeys(
+      bodyRes.data,
+      ALLOWED_COMMISSION_PATCH_KEYS
+    );
+    if (!keyCheck.ok) {
+      return NextResponse.json({ error: keyCheck.error }, { status: 400 });
+    }
+
     const id = cleanText(bodyRes.data.id, 80);
-    const status = bodyRes.data.status === "PENDING" ? "PENDING" : "PAID";
     if (!id) {
       return NextResponse.json({ error: "ID wajib diisi." }, { status: 400 });
     }
+
+    const statusCheck = parseEnum(
+      bodyRes.data.status,
+      VALID_COMMISSION_STATUSES,
+      "status"
+    );
+    if (!statusCheck.ok) {
+      return NextResponse.json({ error: statusCheck.error }, { status: 400 });
+    }
+
     const updated = await prisma.commissionLedger.update({
       where: { id },
-      data: { status },
+      data: { status: statusCheck.value },
     });
     return NextResponse.json({ commission: updated });
   } catch (err) {

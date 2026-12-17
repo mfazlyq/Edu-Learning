@@ -1,19 +1,36 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
+import { resolveFeatureFlags } from "@/lib/features";
 import {
-  checkRateLimit,
+  checkRateLimitAsync,
   getClientIp,
   rateLimitExceededResponse,
 } from "@/lib/rate-limit";
 import {
   VALID_INSTITUTION_TYPES,
   VALID_LMS_MODELS,
+  assertAllowedKeys,
   cleanText,
   isValidEmail,
   normalizePhone,
+  parseEnum,
+  parseIntInRange,
   parseJsonObject,
 } from "@/lib/validation";
+
+const ALLOWED_LMS_LEAD_KEYS = new Set([
+  "institutionName",
+  "institutionType",
+  "contactName",
+  "contactEmail",
+  "contactPhone",
+  "estimatedUsers",
+  "serviceModel",
+  "packageId",
+  "domainRequested",
+  "notes",
+]);
 
 export async function GET() {
   const packages = await prisma.lmsPackage.findMany({
@@ -36,9 +53,24 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const ip = getClientIp(req);
-    const limit = checkRateLimit(`lms-lead:${ip}`, 6, 15 * 60 * 1000);
+    const limit = await checkRateLimitAsync(`lms-lead:${ip}`, 6, 15 * 60 * 1000);
     if (!limit.allowed) {
       return rateLimitExceededResponse(limit.retryAfterSeconds);
+    }
+
+    const [setting, currentUser] = await Promise.all([
+      prisma.siteSetting.findUnique({ where: { id: "default" } }),
+      getCurrentUser(),
+    ]);
+    const flags = resolveFeatureFlags(setting);
+    if (!flags.enableLmsServices && currentUser?.role !== "ADMIN") {
+      return NextResponse.json(
+        {
+          error:
+            "Layanan LMS Lembaga sedang dalam pengembangan dan belum dibuka untuk umum.",
+        },
+        { status: 403 }
+      );
     }
 
     const bodyRes = await parseJsonObject(req, 16_384);
@@ -50,34 +82,55 @@ export async function POST(req: Request) {
     }
     const body = bodyRes.data;
 
+    const keyCheck = assertAllowedKeys(body, ALLOWED_LMS_LEAD_KEYS);
+    if (!keyCheck.ok) {
+      return NextResponse.json({ error: keyCheck.error }, { status: 400 });
+    }
+
     const institutionName = cleanText(body.institutionName, 160);
-    const institutionType = String(body.institutionType || "Sekolah");
+    const typeCheck = parseEnum(
+      body.institutionType ?? "Sekolah",
+      VALID_INSTITUTION_TYPES,
+      "institutionType"
+    );
     const contactName = cleanText(body.contactName, 120);
     const contactEmailRaw = cleanText(body.contactEmail, 160);
     const contactPhone = normalizePhone(body.contactPhone);
-    const estimatedUsers = Number(body.estimatedUsers ?? 100);
-    const serviceModel = String(body.serviceModel || "DEMO");
+    const usersCheck = parseIntInRange(
+      body.estimatedUsers ?? 100,
+      10,
+      50_000,
+      "estimatedUsers"
+    );
+    const modelCheck = parseEnum(
+      body.serviceModel ?? "DEMO",
+      VALID_LMS_MODELS,
+      "serviceModel"
+    );
+
     const packageId =
-      typeof body.packageId === "string" && body.packageId.trim()
-        ? body.packageId.trim()
-        : null;
+      body.packageId === null || body.packageId === undefined || body.packageId === ""
+        ? null
+        : cleanText(body.packageId, 80);
     const domainRequested =
-      typeof body.domainRequested === "string" && body.domainRequested.trim()
-        ? cleanText(body.domainRequested.toLowerCase(), 150)
-        : null;
+      body.domainRequested === null ||
+      body.domainRequested === undefined ||
+      body.domainRequested === ""
+        ? null
+        : cleanText(String(body.domainRequested).toLowerCase(), 150);
     const notes =
-      typeof body.notes === "string" && body.notes.trim()
-        ? cleanText(body.notes, 1000)
-        : null;
+      body.notes === null || body.notes === undefined || body.notes === ""
+        ? null
+        : cleanText(body.notes, 1000);
 
     if (
       !institutionName ||
-      !VALID_INSTITUTION_TYPES.has(institutionType) ||
+      !typeCheck.ok ||
       !contactName ||
       !contactEmailRaw ||
       !isValidEmail(contactEmailRaw.toLowerCase()) ||
       !contactPhone ||
-      !VALID_LMS_MODELS.has(serviceModel)
+      !modelCheck.ok
     ) {
       return NextResponse.json(
         {
@@ -88,13 +141,9 @@ export async function POST(req: Request) {
       );
     }
 
-    if (
-      !Number.isInteger(estimatedUsers) ||
-      estimatedUsers < 10 ||
-      estimatedUsers > 50000
-    ) {
+    if (!usersCheck.ok) {
       return NextResponse.json(
-        { error: "Perkiraan jumlah pengguna harus antara 10 hingga 50.000." },
+        { error: "Perkiraan jumlah pengguna harus bilangan bulat antara 10 hingga 50.000." },
         { status: 400 }
       );
     }
@@ -130,17 +179,17 @@ export async function POST(req: Request) {
     const lead = await prisma.institutionLead.create({
       data: {
         institutionName,
-        institutionType,
+        institutionType: typeCheck.value,
         contactName,
         contactEmail: contactEmailRaw.toLowerCase(),
         contactPhone,
-        estimatedUsers,
-        serviceModel,
+        estimatedUsers: usersCheck.value,
+        serviceModel: modelCheck.value,
         packageId,
         domainRequested,
         dbNameIsolated,
         lmsVersion: "5.3.2 LTS",
-        stage: serviceModel === "DEMO" ? "DEMO_SCHEDULED" : "LEAD",
+        stage: modelCheck.value === "DEMO" ? "DEMO_SCHEDULED" : "LEAD",
         notes,
       },
       select: {

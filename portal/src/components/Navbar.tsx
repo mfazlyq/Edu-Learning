@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { GraduationCap, Menu, X, LogOut, LayoutDashboard } from "lucide-react";
+import { Menu, X, LogOut, LayoutDashboard } from "lucide-react";
+import type { FeatureFlags } from "@/lib/features";
 
 interface NavbarProps {
   businessName: string;
+  features: FeatureFlags;
   user: {
     id: string;
     name: string;
@@ -14,18 +16,55 @@ interface NavbarProps {
   } | null;
 }
 
-export default function Navbar({ businessName, user }: NavbarProps) {
+export default function Navbar({ businessName, features, user }: NavbarProps) {
   const pathname = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
 
-  const navItems = [
-    { href: "/", label: "Beranda" },
-    { href: "/kelas", label: "Kelas Online" },
-    { href: "/toefl", label: "TOEFL Prediction" },
-    { href: "/lms", label: "Layanan LMS Lembaga" },
-    { href: "/cek-pendaftaran", label: "Cek Status" },
+  const isAdmin = user?.role === "ADMIN";
+
+  const rawNavItems = [
+    { href: "/", label: "Beranda", enabled: true },
+    {
+      href: "/solusi-it",
+      label: "Web & Sistem",
+      enabled: features.enableWebSolutions,
+    },
+    {
+      href: "/lms",
+      label: "Layanan LMS",
+      enabled: features.enableLmsServices,
+    },
+    {
+      href: "/toefl",
+      label: "TOEFL Prediction",
+      enabled: features.enableToefl,
+    },
+    {
+      href: "/toefl/materi",
+      label: "E-Book Materi",
+      enabled: features.enableToefl,
+    },
+    {
+      href: "/kelas",
+      label: "Kelas Online",
+      enabled: features.enableOnlineClasses,
+    },
+    { href: "/cek-pendaftaran", label: "Cek Status", enabled: true },
   ];
+
+  // Untuk pengunjung umum & non-admin, hanya tampilkan menu yang diaktifkan.
+  const navItems = rawNavItems.filter((item) => item.enabled || isAdmin);
+
+  const canRegister = features.enableToefl || features.enableOnlineClasses;
+  const registerHref =
+    features.enableToefl && !features.enableOnlineClasses
+      ? "/daftar?serviceType=TOEFL_PREDICTION"
+      : "/daftar";
+  const registerLabel =
+    features.enableToefl && !features.enableOnlineClasses
+      ? "Daftar TOEFL"
+      : "Daftar Program";
 
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -37,15 +76,18 @@ export default function Navbar({ businessName, user }: NavbarProps) {
     <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
         <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white shadow-sm">
-            <GraduationCap className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="text-lg font-bold tracking-tight text-slate-900">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/images/digilearn-logo.jpg"
+            alt={businessName}
+            className="h-9 w-auto object-contain sm:h-10"
+          />
+          <div className="hidden border-l border-slate-200 pl-2.5 sm:block">
+            <span className="block text-xs font-bold tracking-tight text-slate-900">
               {businessName}
             </span>
-            <span className="hidden text-[11px] font-medium text-slate-500 sm:block">
-              Edukasi Digital & Layanan Sewa LMS
+            <span className="block text-[10px] font-medium text-slate-500">
+              Digital Learning &amp; Certification
             </span>
           </div>
         </Link>
@@ -53,32 +95,39 @@ export default function Navbar({ businessName, user }: NavbarProps) {
         <nav className="hidden items-center gap-1 md:flex">
           {navItems.map((item) => {
             const active =
-              item.href === "/"
-                ? pathname === "/"
+              item.href === "/" || item.href === "/toefl"
+                ? pathname === item.href
                 : pathname.startsWith(item.href);
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
                   active
                     ? "bg-brand-50 text-brand-700"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
-                {item.label}
+                <span>{item.label}</span>
+                {!item.enabled && isAdmin && (
+                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                    Off
+                  </span>
+                )}
               </Link>
             );
           })}
         </nav>
 
         <div className="hidden items-center gap-2 md:flex">
-          <Link
-            href="/daftar"
-            className="rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
-          >
-            Daftar / Trial Gratis
-          </Link>
+          {(canRegister || isAdmin) && (
+            <Link
+              href={registerHref}
+              className="whitespace-nowrap rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+            >
+              {registerLabel}
+            </Link>
+          )}
           {user ? (
             <>
               <Link
@@ -123,18 +172,25 @@ export default function Navbar({ businessName, user }: NavbarProps) {
                 key={item.href}
                 href={item.href}
                 onClick={() => setOpen(false)}
-                className="rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
               >
-                {item.label}
+                <span>{item.label}</span>
+                {!item.enabled && isAdmin && (
+                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                    Nonaktif
+                  </span>
+                )}
               </Link>
             ))}
-            <Link
-              href="/daftar"
-              onClick={() => setOpen(false)}
-              className="mt-1 rounded-lg bg-brand-600 px-3 py-2 text-center text-sm font-semibold text-white"
-            >
-              Daftar / Trial Gratis
-            </Link>
+            {(canRegister || isAdmin) && (
+              <Link
+                href={registerHref}
+                onClick={() => setOpen(false)}
+                className="mt-1 rounded-lg bg-brand-600 px-3 py-2 text-center text-sm font-semibold text-white"
+              >
+                {registerLabel}
+              </Link>
+            )}
             {user ? (
               <div className="mt-2 flex items-center gap-2 border-t border-slate-100 pt-2">
                 <Link

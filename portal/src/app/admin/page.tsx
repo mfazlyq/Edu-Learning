@@ -4,7 +4,11 @@ import AdminDashboardClient from "@/components/AdminDashboardClient";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminPage() {
+export default async function AdminPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
   const user = await getCurrentUser();
   if (!user) {
     redirect("/login");
@@ -13,5 +17,6 @@ export default async function AdminPage() {
     redirect("/portal-saya");
   }
 
-  return <AdminDashboardClient />;
+  const params = await searchParams;
+  return <AdminDashboardClient initialTab={params.tab} />;
 }

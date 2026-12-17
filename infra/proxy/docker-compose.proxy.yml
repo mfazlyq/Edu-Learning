@@ -1,0 +1,27 @@
+# Contoh Konfigurasi Reverse Proxy Pusat Multi-Tenant (Prototype)
+# Reverse proxy ini HANYA terhubung ke jaringan Docker `educore_proxy_net`,
+# sehingga tidak memiliki akses jaringan ke database `postgres` maupun `php-fpm` tenant.
+#
+# Jalankan setelah `docker network create educore_proxy_net`:
+# - Mount `infra/proxy/tenants.d/*.conf` ke `/etc/nginx/conf.d/`
+# - Mount Let's Encrypt `/etc/letsencrypt` dan webroot ACME `/var/www/certbot`
+
+services:
+  central-proxy:
+    image: nginx:1.27-alpine
+    container_name: educore-central-proxy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./tenants.d:/etc/nginx/conf.d:ro
+      - ./certbot-www:/var/www/certbot:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+    networks:
+      - educore_proxy_net
+
+networks:
+  educore_proxy_net:
+    external: true
+    name: educore_proxy_net

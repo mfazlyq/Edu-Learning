@@ -1,7 +1,37 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { cleanText, parseJsonObject } from "@/lib/validation";
+import {
+  assertAllowedKeys,
+  cleanText,
+  isValidEmail,
+  normalizePhone,
+  parseIntInRange,
+  parseJsonObject,
+  parseStrictBoolean,
+} from "@/lib/validation";
+
+const ALLOWED_SETTINGS_KEYS = new Set([
+  "businessName",
+  "tagline",
+  "whatsappNumber",
+  "supportEmail",
+  "bankName",
+  "bankAccountNumber",
+  "bankAccountName",
+  "qrisLabel",
+  "qrisPayload",
+  "moodleTrademarkNoticeAccepted",
+  "enableToefl",
+  "enableWebSolutions",
+  "enableLmsServices",
+  "enableOnlineClasses",
+  "targetLeads",
+  "targetTrials",
+  "targetPaid",
+  "targetDemos",
+  "defaultReferralCommissionPct",
+]);
 
 export async function PATCH(req: Request) {
   const user = await getCurrentUser();
@@ -22,78 +52,176 @@ export async function PATCH(req: Request) {
     }
     const body = bodyRes.data;
 
-    const pct =
-      body.defaultReferralCommissionPct !== undefined
-        ? Number(body.defaultReferralCommissionPct)
-        : undefined;
-    if (pct !== undefined && (!Number.isInteger(pct) || pct < 0 || pct > 50)) {
-      return NextResponse.json(
-        { error: "Komisi referral harus antara 0% hingga 50%." },
-        { status: 400 }
+    const keyCheck = assertAllowedKeys(body, ALLOWED_SETTINGS_KEYS);
+    if (!keyCheck.ok) {
+      return NextResponse.json({ error: keyCheck.error }, { status: 400 });
+    }
+
+    const updateData: Record<string, unknown> = {};
+
+    if (body.businessName !== undefined) {
+      const cleaned = cleanText(body.businessName, 120);
+      if (!cleaned) {
+        return NextResponse.json(
+          { error: "businessName wajib diisi (maks 120 karakter)." },
+          { status: 400 }
+        );
+      }
+      updateData.businessName = cleaned;
+    }
+
+    if (body.tagline !== undefined) {
+      const cleaned = cleanText(body.tagline, 300);
+      if (!cleaned) {
+        return NextResponse.json(
+          { error: "tagline wajib diisi (maks 300 karakter)." },
+          { status: 400 }
+        );
+      }
+      updateData.tagline = cleaned;
+    }
+
+    if (body.whatsappNumber !== undefined) {
+      const phone = normalizePhone(body.whatsappNumber);
+      if (!phone) {
+        return NextResponse.json(
+          { error: "whatsappNumber tidak valid (9-16 digit)." },
+          { status: 400 }
+        );
+      }
+      updateData.whatsappNumber = phone;
+    }
+
+    if (body.supportEmail !== undefined) {
+      const email = cleanText(body.supportEmail, 160)?.toLowerCase() || "";
+      if (!email || !isValidEmail(email)) {
+        return NextResponse.json(
+          { error: "supportEmail harus berformat email valid." },
+          { status: 400 }
+        );
+      }
+      updateData.supportEmail = email;
+    }
+
+    if (body.bankName !== undefined) {
+      const cleaned = cleanText(body.bankName, 60);
+      if (!cleaned) {
+        return NextResponse.json(
+          { error: "bankName wajib diisi (maks 60 karakter)." },
+          { status: 400 }
+        );
+      }
+      updateData.bankName = cleaned;
+    }
+
+    if (body.bankAccountNumber !== undefined) {
+      const cleaned = cleanText(body.bankAccountNumber, 40);
+      if (!cleaned) {
+        return NextResponse.json(
+          { error: "bankAccountNumber wajib diisi (maks 40 karakter)." },
+          { status: 400 }
+        );
+      }
+      updateData.bankAccountNumber = cleaned;
+    }
+
+    if (body.bankAccountName !== undefined) {
+      const cleaned = cleanText(body.bankAccountName, 120);
+      if (!cleaned) {
+        return NextResponse.json(
+          { error: "bankAccountName wajib diisi (maks 120 karakter)." },
+          { status: 400 }
+        );
+      }
+      updateData.bankAccountName = cleaned;
+    }
+
+    if (body.qrisLabel !== undefined) {
+      const cleaned = cleanText(body.qrisLabel, 120);
+      if (!cleaned) {
+        return NextResponse.json(
+          { error: "qrisLabel wajib diisi (maks 120 karakter)." },
+          { status: 400 }
+        );
+      }
+      updateData.qrisLabel = cleaned;
+    }
+
+    if (body.qrisPayload !== undefined) {
+      if (body.qrisPayload === null || String(body.qrisPayload).trim() === "") {
+        updateData.qrisPayload = null;
+      } else {
+        const cleaned = cleanText(body.qrisPayload, 1200);
+        if (!cleaned) {
+          return NextResponse.json(
+            { error: "qrisPayload terlalu panjang (maks 1200 karakter)." },
+            { status: 400 }
+          );
+        }
+        updateData.qrisPayload = cleaned;
+      }
+    }
+
+    if (body.moodleTrademarkNoticeAccepted !== undefined) {
+      const check = parseStrictBoolean(
+        body.moodleTrademarkNoticeAccepted,
+        "moodleTrademarkNoticeAccepted"
       );
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+      updateData.moodleTrademarkNoticeAccepted = check.value;
+    }
+
+    for (const flagField of [
+      "enableToefl",
+      "enableWebSolutions",
+      "enableLmsServices",
+      "enableOnlineClasses",
+    ] as const) {
+      if (body[flagField] !== undefined) {
+        const check = parseStrictBoolean(body[flagField], flagField);
+        if (!check.ok) {
+          return NextResponse.json({ error: check.error }, { status: 400 });
+        }
+        updateData[flagField] = check.value;
+      }
+    }
+
+    for (const [field, max] of [
+      ["targetLeads", 1_000_000],
+      ["targetTrials", 1_000_000],
+      ["targetPaid", 1_000_000],
+      ["targetDemos", 100_000],
+    ] as const) {
+      if (body[field] !== undefined) {
+        const check = parseIntInRange(body[field], 1, max, field);
+        if (!check.ok) {
+          return NextResponse.json({ error: check.error }, { status: 400 });
+        }
+        updateData[field] = check.value;
+      }
+    }
+
+    if (body.defaultReferralCommissionPct !== undefined) {
+      const check = parseIntInRange(
+        body.defaultReferralCommissionPct,
+        0,
+        50,
+        "defaultReferralCommissionPct"
+      );
+      if (!check.ok) {
+        return NextResponse.json(
+          { error: "Komisi referral harus bilangan bulat antara 0% hingga 50%." },
+          { status: 400 }
+        );
+      }
+      updateData.defaultReferralCommissionPct = check.value;
     }
 
     const updated = await prisma.siteSetting.upsert({
       where: { id: "default" },
-      update: {
-        ...(body.businessName !== undefined
-          ? { businessName: cleanText(body.businessName, 120) || "EduCore" }
-          : {}),
-        ...(body.tagline !== undefined
-          ? { tagline: cleanText(body.tagline, 300) || "" }
-          : {}),
-        ...(body.whatsappNumber !== undefined
-          ? {
-              whatsappNumber:
-                String(body.whatsappNumber).replace(/[^\d]/g, "").slice(0, 16) ||
-                "6280000000000",
-            }
-          : {}),
-        ...(body.supportEmail !== undefined
-          ? {
-              supportEmail:
-                cleanText(body.supportEmail, 160) || "support@educore.local",
-            }
-          : {}),
-        ...(body.bankName !== undefined
-          ? { bankName: cleanText(body.bankName, 60) || "BANK-CONTOH" }
-          : {}),
-        ...(body.bankAccountNumber !== undefined
-          ? {
-              bankAccountNumber:
-                cleanText(body.bankAccountNumber, 40) || "0000000000",
-            }
-          : {}),
-        ...(body.bankAccountName !== undefined
-          ? {
-              bankAccountName:
-                cleanText(body.bankAccountName, 120) || "EduCore Demo Account",
-            }
-          : {}),
-        ...(body.qrisLabel !== undefined
-          ? { qrisLabel: cleanText(body.qrisLabel, 120) || "QRIS EduCore" }
-          : {}),
-        ...(body.moodleTrademarkNoticeAccepted !== undefined
-          ? {
-              moodleTrademarkNoticeAccepted: Boolean(
-                body.moodleTrademarkNoticeAccepted
-              ),
-            }
-          : {}),
-        ...(body.targetLeads !== undefined
-          ? { targetLeads: Math.max(1, Number(body.targetLeads) || 100) }
-          : {}),
-        ...(body.targetTrials !== undefined
-          ? { targetTrials: Math.max(1, Number(body.targetTrials) || 40) }
-          : {}),
-        ...(body.targetPaid !== undefined
-          ? { targetPaid: Math.max(1, Number(body.targetPaid) || 15) }
-          : {}),
-        ...(body.targetDemos !== undefined
-          ? { targetDemos: Math.max(1, Number(body.targetDemos) || 3) }
-          : {}),
-        ...(pct !== undefined ? { defaultReferralCommissionPct: pct } : {}),
-      },
+      update: updateData,
       create: {
         id: "default",
       },

@@ -111,7 +111,7 @@ export const COURSE_CATEGORIES = [
   "IPA",
 ] as const;
 
-export const TOEFL_PRICE_DEFAULT = 75000;
+export const TOEFL_PRICE_DEFAULT = 89999;
 
 export interface ToeflQuestion {
   id: string;
@@ -344,10 +344,55 @@ export const TOEFL_SIMULATION_QUESTIONS: ToeflQuestion[] = [
   },
 ];
 
-export function computeToeflSectionScore(correct: number, totalQuestions: number): number {
-  const ratio = totalQuestions > 0 ? correct / totalQuestions : 0;
-  // Skala ITP per section berkisar 31 - 68
-  return Math.round(31 + ratio * 37);
+// Tabel konversi TOEFL ITP Level 1 (Section 1: 50 soal -> 31-68, Section 2: 40 soal -> 31-68, Section 3: 50 soal -> 31-67)
+const ITP_LISTENING_50_TABLE: readonly number[] = [
+  31, 31, 31, 31, 31, 31, 31, 31, 31, 32,
+  33, 34, 35, 36, 37, 38, 39, 40, 41, 42,
+  43, 44, 45, 45, 46, 47, 48, 48, 49, 50,
+  51, 51, 52, 52, 53, 54, 54, 55, 56, 57,
+  57, 58, 59, 60, 61, 62, 63, 65, 66, 67,
+  68,
+];
+
+const ITP_STRUCTURE_40_TABLE: readonly number[] = [
+  31, 31, 31, 31, 31, 31, 31, 31, 32, 33,
+  34, 35, 36, 37, 38, 39, 40, 41, 42, 43,
+  44, 45, 46, 47, 48, 49, 50, 51, 52, 53,
+  54, 55, 56, 57, 58, 60, 61, 63, 65, 68,
+  68,
+];
+
+const ITP_READING_50_TABLE: readonly number[] = [
+  31, 31, 31, 31, 31, 31, 31, 31, 31, 31,
+  32, 33, 34, 35, 36, 37, 38, 39, 40, 41,
+  42, 43, 43, 44, 45, 45, 46, 46, 47, 47,
+  48, 48, 49, 50, 51, 52, 52, 53, 54, 54,
+  55, 56, 57, 58, 59, 60, 61, 63, 65, 66,
+  67,
+];
+
+export type ToeflSectionType = "LISTENING" | "STRUCTURE" | "READING";
+
+export function computeToeflSectionScore(
+  correct: number,
+  totalQuestions: number,
+  section?: ToeflSectionType
+): number {
+  const safeCorrect = Math.max(0, Math.min(totalQuestions, Math.round(correct)));
+
+  if (section === "LISTENING" && totalQuestions === 50) {
+    return ITP_LISTENING_50_TABLE[safeCorrect] ?? 31;
+  }
+  if (section === "STRUCTURE" && totalQuestions === 40) {
+    return ITP_STRUCTURE_40_TABLE[safeCorrect] ?? 31;
+  }
+  if (section === "READING" && totalQuestions === 50) {
+    return ITP_READING_50_TABLE[safeCorrect] ?? 31;
+  }
+
+  const ratio = totalQuestions > 0 ? safeCorrect / totalQuestions : 0;
+  const maxScaled = section === "READING" ? 67 : 68;
+  return Math.round(31 + ratio * (maxScaled - 31));
 }
 
 export function computeToeflTotalScore(

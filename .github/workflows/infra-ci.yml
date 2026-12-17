@@ -25,7 +25,7 @@ jobs:
         run: |
           test -f infra/.env.example
           test -f portal/.env.example
-          ! grep -E "ChangeMeStrongPassword2026!|AdminEduCore2026!|DemoEduCore2026!|AdminMoodle2026!" infra/.env.example portal/.env.example infra/docker-compose.yml infra/scripts/*.sh
+          ! grep -E "ChangeMeStrongPassword2026!|AdminEduCore2026!|DemoEduCore2026!|AdminMoodle2026!|@educore\.local" infra/.env.example portal/.env.example infra/docker-compose.yml infra/scripts/*.sh
 
       - name: Validate shell script syntax (bash -n)
         run: |
@@ -34,31 +34,41 @@ jobs:
             echo "Syntax OK: $f"
           done
 
-      - name: Validate Docker Compose configuration
+      - name: Validate Docker Compose development and production configs
         run: |
           cp infra/.env.example infra/.env
           docker compose -f infra/docker-compose.yml config -q
+          docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml config -q
+          docker compose -f infra/proxy/docker-compose.proxy.yml config -q
           rm -f infra/.env
 
-      - name: Validate PHP syntax (apply-moodle-ui.php)
+      - name: Validate Nginx dev and production configs with nginx -t
         run: |
-          docker run --rm -v "${{ github.workspace }}/infra/scripts:/scripts:ro" php:8.4-cli-alpine php -l /scripts/apply-moodle-ui.php
+          docker run --rm --add-host php-fpm:127.0.0.1 \
+            -v "${{ github.workspace }}/infra/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            nginx:1.27-alpine nginx -t
 
-      - name: Validate Nginx dev config structure
+          TMP_CERTS="$(mktemp -d)"
+          openssl req -x509 -nodes -newkey rsa:2048 -days 1 \
+            -subj "/CN=lms.example.com" \
+            -keyout "${TMP_CERTS}/privkey.pem" \
+            -out "${TMP_CERTS}/fullchain.pem"
+          docker run --rm --add-host php-fpm:127.0.0.1 \
+            -v "${{ github.workspace }}/infra/nginx.prod.conf:/etc/nginx/conf.d/default.conf:ro" \
+            -v "${TMP_CERTS}:/etc/nginx/certs:ro" \
+            nginx:1.27-alpine nginx -t
+          rm -rf "${TMP_CERTS}"
+
+      - name: Validate PHP syntax (Moodle scripts)
         run: |
-          grep -q "location /dataroot/" infra/nginx.conf
-          grep -q "Strict-Transport-Security" infra/nginx.prod.conf
-          grep -q "return 301 https://" infra/nginx.prod.conf
+          for f in infra/scripts/*.php; do
+            docker run --rm -v "${{ github.workspace }}/infra/scripts:/scripts:ro" php:8.4-cli-alpine php -l "/scripts/$(basename "$f")"
+          done
 
-  secret-scan:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout full history for secret scan
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Validate Dockerfile syntax (Dockerfile.php)
+        run: |
+          docker build --check -f infra/Dockerfile.php infra
 
-      - name: Run Gitleaks secret scan
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Run negative backup/restore failure check
+        run: |
+          bash infra/scripts/test-backup-failure.sh

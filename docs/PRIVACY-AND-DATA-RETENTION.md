@@ -12,10 +12,10 @@ Portal hanya mengumpulkan data yang diperlukan untuk penyelenggaraan pendampinga
 - **Prinsip Least Privilege**: Hanya akun `ADMIN` yang dapat melihat daftar lengkap pendaftaran, catatan admin, dan data prospek lembaga.
 - **Proteksi Endpoint Publik**:
   - Pengecekan status pendaftaran (`GET /api/enrollments?code=...&token=...`) mewajibkan `lookupToken` kriptografis 192-bit (disimpan sebagai hash SHA-256) atau sesi pemilik akun/admin.
-  - Response publik disaring melalui DTO (`toPublicEnrollmentDto`): email & telepon disamarkan, tautan kelas/LMS hanya diberikan setelah status `VERIFIED` atau `FREE`.
-  - Verifikasi sertifikat simulasi TOEFL (`GET /api/toefl?code=...`) menyamarkan nama, menghilangkan email, dan menyertakan disclaimer bahwa skor bukan skor resmi ETS.
+  - Response publik disaring melalui DTO (`toPublicEnrollmentDto`): email & telepon disamarkan, `paymentProofNote` dan `adminNotes` tidak diekspos ke publik, serta tautan kelas/LMS hanya diberikan setelah status `VERIFIED` atau `FREE`.
+  - Verifikasi sertifikat simulasi TOEFL (`GET /api/toefl?code=...&token=...`) menggunakan kode sertifikat minimal 128-bit (`TOEFL-SIM-YYYY-<32hex>`) dan token verifikasi terpisah 192-bit (disimpan sebagai `verificationHash` SHA-256, mendukung opsional masa berlaku `verificationExpiresAt`), menyamarkan nama (`participantNameMasked`), menghilangkan email/kode pendaftaran, serta selalu menyertakan disclaimer bahwa skor bukan skor resmi ETS. Untuk sertifikat lama berformat pendek sebelum pembaruan token, verifikasi hanya terbuka bila email pendaftar ikut divalidasi (`?email=...`) agar enumerasi anonim tetap tertutup.
   - Katalog kelas publik (`GET /api/courses`) hanya menampilkan kelas aktif dan tidak mengekspos email pengajar.
-- **Log Audit**: Pencatatan ke `AuditLog` dan stdout dilarang keras memuat password, session token, `lookupToken`, atau rahasia lainnya.
+- **Log & Rate Limiting**: Pencatatan ke `AuditLog`, `MoodleSyncLog`, dan kunci rate limiter dilarang keras memuat password, session token, `lookupToken`, `verificationToken`, atau email plaintext (identifier akun di-hash SHA-256 sebelum menjadi key rate limiter).
 
 ## 3. Kepemilikan Data Lembaga (Sewa & Instalasi LMS)
 - Sekolah atau kampus pemilik layanan LMS tetap memegang kepemilikan penuh atas data akademik, materi ajar, dan nilai peserta di instansinya.
@@ -25,7 +25,7 @@ Portal hanya mengumpulkan data yang diperlukan untuk penyelenggaraan pendampinga
 - **Data Pendaftaran Belum Dibayar (`PENDING_PAYMENT`)**: Direkomendasikan dibersihkan/diarsipkan setelah 30 hari tidak ada pembayaran.
 - **Data Peserta Aktif & Transaksi Pembayaran**: Disimpan selama masa layanan aktif dan sesuai kewajiban pembukuan, kemudian dianonimkan atau dihapus atas permintaan subjek data yang sah.
 - **Backup Lokal**: Dikelola dengan retensi default 14 hari (`RETENTION_DAYS=14`), disimpan dengan izin file `600`, dan disinkronkan terenkripsi ke penyimpanan off-site.
-- **Data Sintetis Development**: `prisma/seed.ts` hanya menghasilkan data sintetis untuk lingkungan non-production.
+- **Data Sintetis Development**: `portal/prisma/seed.ts` ditolak otomatis bila `NODE_ENV=production` dan hanya menghasilkan data sintetis berdomain `.example` saat `ENABLE_DEV_SEED=true` dengan kata sandi eksplisit dari environment.
 
 ## 5. Catatan Rotasi Kredensial Historis
-Commit awal repository (`7491dda` pada `main`) sempat memuat nilai password demo dan fallback secret development. Seluruh nilai tersebut telah dihapus dari konfigurasi aktif dan kode aplikasi, serta **wajib dianggap tidak lagi rahasia (wajib dirotasi penuh)** sebelum deployment ke lingkungan staging maupun production.
+Commit awal repository (`7491dda` pada `main`) sempat memuat nilai password demo dan fallback secret development. Seluruh nilai tersebut telah dihapus dari kode aktif dan **wajib dianggap tidak lagi rahasia**. Ikuti prosedur lengkap pada [CREDENTIAL-ROTATION-RUNBOOK.md](./CREDENTIAL-ROTATION-RUNBOOK.md) sebelum deployment staging atau production.

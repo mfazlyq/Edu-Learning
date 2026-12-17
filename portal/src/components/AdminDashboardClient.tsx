@@ -1,21 +1,29 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   CONTENT_CATEGORY_LABELS,
   INSTITUTION_STAGE_LABELS,
   PAYMENT_STATUS_LABELS,
   SERVICE_TYPE_LABELS,
+  buildWhatsAppUrl,
   formatDateId,
   formatRupiah,
 } from "@/lib/constants";
 import {
+  Check,
   CheckCircle2,
   ClipboardCheck,
+  Copy,
   Database,
   DollarSign,
+  ExternalLink,
   HardDrive,
+  KeyRound,
   Megaphone,
+  MessageCircle,
   Plus,
   RefreshCw,
   Server,
@@ -35,7 +43,12 @@ interface OverviewData {
     bankAccountNumber: string;
     bankAccountName: string;
     qrisLabel: string;
+    qrisPayload?: string | null;
     moodleTrademarkNoticeAccepted: boolean;
+    enableToefl: boolean;
+    enableWebSolutions: boolean;
+    enableLmsServices: boolean;
+    enableOnlineClasses: boolean;
     targetLeads: number;
     targetTrials: number;
     targetPaid: number;
@@ -82,6 +95,10 @@ interface OverviewData {
     adminNotes: string | null;
     moodleEnrolStatus: string;
     moodleSyncError: string | null;
+    toeflMaxAttempts?: number;
+    assignedToeflPackId?: string | null;
+    toeflAttemptsUsed?: number;
+    accessToken?: string | null;
     createdAt: string;
     course: { id: string; title: string; category: string } | null;
     referrer: { id: string; name: string; referralCode: string | null } | null;
@@ -155,11 +172,29 @@ type TabKey =
   | "MARKETING"
   | "SETTINGS";
 
-export default function AdminDashboardClient() {
+const VALID_TABS: TabKey[] = [
+  "ENROLLMENTS",
+  "LMS",
+  "COURSES",
+  "MARKETING",
+  "SETTINGS",
+];
+
+export default function AdminDashboardClient({
+  initialTab,
+}: {
+  initialTab?: string;
+}) {
   const [data, setData] = useState<OverviewData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<TabKey>("ENROLLMENTS");
+  const router = useRouter();
+  const normalizedInitialTab =
+    initialTab && VALID_TABS.includes(initialTab as TabKey)
+      ? (initialTab as TabKey)
+      : "ENROLLMENTS";
+  const [tab, setTab] = useState<TabKey>(normalizedInitialTab);
   const [toast, setToast] = useState("");
+  const [copiedRowId, setCopiedRowId] = useState("");
 
   // Form states
   const [newCourseTitle, setNewCourseTitle] = useState("");
@@ -177,17 +212,17 @@ export default function AdminDashboardClient() {
     null
   );
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
-      const res = await fetch("/api/admin/overview");
+      const res = await fetch("/api/admin/overview", { cache: "no-store" });
       if (res.ok) {
         const json = (await res.json()) as OverviewData;
         setData(json);
         setSettingsDraft(json.setting);
       }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
@@ -215,6 +250,39 @@ export default function AdminDashboardClient() {
     if (res.ok) {
       notify(`Status pendaftaran diperbarui menjadi ${paymentStatus}.`);
       loadData();
+    }
+  }
+
+  async function regenerateEnrollmentToken(id: string) {
+    const res = await fetch(`/api/enrollments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ regenerateAccessToken: true }),
+    });
+    if (res.ok) {
+      notify("Token akses baru berhasil dibuat dan siap dikirim ke peserta.");
+      loadData();
+    } else {
+      const json = await res.json().catch(() => ({}));
+      notify(json.error || "Gagal membuat token akses baru.");
+    }
+  }
+
+  async function updateToeflPackAssignment(
+    id: string,
+    assignedToeflPackId: string | null
+  ) {
+    const res = await fetch(`/api/enrollments/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ assignedToeflPackId }),
+    });
+    if (res.ok) {
+      notify("Paket soal TOEFL peserta diperbarui.");
+      loadData();
+    } else {
+      const json = await res.json().catch(() => ({}));
+      notify(json.error || "Gagal memperbarui paket soal.");
     }
   }
 
@@ -329,11 +397,68 @@ export default function AdminDashboardClient() {
     const res = await fetch("/api/admin/settings", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(settingsDraft),
+      body: JSON.stringify({
+        businessName: settingsDraft.businessName,
+        tagline: settingsDraft.tagline,
+        whatsappNumber: settingsDraft.whatsappNumber,
+        supportEmail: settingsDraft.supportEmail,
+        bankName: settingsDraft.bankName,
+        bankAccountNumber: settingsDraft.bankAccountNumber,
+        bankAccountName: settingsDraft.bankAccountName,
+        qrisLabel: settingsDraft.qrisLabel,
+        qrisPayload: settingsDraft.qrisPayload || null,
+        moodleTrademarkNoticeAccepted:
+          settingsDraft.moodleTrademarkNoticeAccepted,
+        enableToefl: settingsDraft.enableToefl,
+        enableWebSolutions: settingsDraft.enableWebSolutions,
+        enableLmsServices: settingsDraft.enableLmsServices,
+        enableOnlineClasses: settingsDraft.enableOnlineClasses,
+        targetLeads: settingsDraft.targetLeads,
+        targetTrials: settingsDraft.targetTrials,
+        targetPaid: settingsDraft.targetPaid,
+        targetDemos: settingsDraft.targetDemos,
+        defaultReferralCommissionPct:
+          settingsDraft.defaultReferralCommissionPct,
+      }),
     });
     if (res.ok) {
       notify("Pengaturan bisnis disimpan.");
-      loadData();
+      router.refresh();
+      loadData(true);
+    } else {
+      const json = await res.json().catch(() => ({}));
+      notify(json.error || "Gagal menyimpan pengaturan.");
+    }
+  }
+
+  async function toggleMenuVisibility(
+    field:
+      | "enableToefl"
+      | "enableWebSolutions"
+      | "enableLmsServices"
+      | "enableOnlineClasses",
+    label: string,
+    nextValue: boolean
+  ) {
+    if (!settingsDraft) return;
+    setSettingsDraft({ ...settingsDraft, [field]: nextValue });
+    const res = await fetch("/api/admin/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [field]: nextValue }),
+    });
+    if (res.ok) {
+      notify(
+        `Menu "${label}" ${
+          nextValue ? "DIAKTIFKAN untuk pengunjung umum" : "DINONAKTIFKAN (hanya preview Admin)"
+        }.`
+      );
+      router.refresh();
+      loadData(true);
+    } else {
+      setSettingsDraft({ ...settingsDraft, [field]: !nextValue });
+      const json = await res.json().catch(() => ({}));
+      notify(json.error || "Gagal mengubah visibilitas menu.");
     }
   }
 
@@ -398,7 +523,7 @@ export default function AdminDashboardClient() {
             </span>
           </div>
           <button
-            onClick={loadData}
+            onClick={() => loadData(false)}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <RefreshCw className="h-4 w-4" /> Refresh
@@ -447,8 +572,85 @@ export default function AdminDashboardClient() {
         })}
       </div>
 
+      {/* Quick Menu Visibility Toggles (Langsung Terlihat di Atas Dashboard Admin) */}
+      {settingsDraft && (
+        <div className="mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                Visibilitas Menu Website (Publik / Non-Admin)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Klik saklar untuk langsung mengaktifkan atau menyembunyikan menu
+                di tampilan pengunjung umum.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setTab("SETTINGS")}
+              className="text-xs font-semibold text-brand-700 hover:text-brand-800"
+            >
+              Pengaturan Lengkap →
+            </button>
+          </div>
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            {(
+              [
+                { field: "enableToefl", label: "TOEFL Prediction" },
+                { field: "enableWebSolutions", label: "Web & Sistem IT" },
+                { field: "enableLmsServices", label: "Layanan LMS" },
+                { field: "enableOnlineClasses", label: "Kelas Online" },
+              ] as const
+            ).map((item) => {
+              const active = Boolean(settingsDraft[item.field]);
+              return (
+                <div
+                  key={item.field}
+                  className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 transition ${
+                    active
+                      ? "border-emerald-200 bg-emerald-50/50"
+                      : "border-slate-200 bg-slate-50"
+                  }`}
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-bold text-slate-900">
+                      {item.label}
+                    </p>
+                    <p
+                      className={`text-[10px] font-semibold ${
+                        active ? "text-emerald-700" : "text-slate-500"
+                      }`}
+                    >
+                      {active ? "Tampil di Umum" : "Nonaktif (Preview Admin)"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={active}
+                    aria-label={`Saklar ${item.label}`}
+                    onClick={() =>
+                      toggleMenuVisibility(item.field, item.label, !active)
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-brand-500 ${
+                      active ? "bg-emerald-600" : "bg-slate-300"
+                    }`}
+                  >
+                    <span
+                      className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
+                        active ? "translate-x-5" : "translate-x-0"
+                      }`}
+                    />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Tabs */}
-      <div className="mt-8 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {[
           { key: "ENROLLMENTS", label: "Verifikasi Pembayaran & Peserta" },
           { key: "LMS", label: "Klien LMS & Backup/Restore" },
@@ -479,7 +681,7 @@ export default function AdminDashboardClient() {
           <table className="mt-4 min-w-full divide-y divide-slate-200 text-left text-xs">
             <thead className="bg-slate-50 text-slate-600">
               <tr>
-                <th className="px-3 py-2.5">Kode / Tanggal</th>
+                <th className="px-3 py-2.5">Kode / Token / Tanggal</th>
                 <th className="px-3 py-2.5">Peserta</th>
                 <th className="px-3 py-2.5">Layanan & Kelas</th>
                 <th className="px-3 py-2.5">Tagihan & Bukti</th>
@@ -495,11 +697,101 @@ export default function AdminDashboardClient() {
                 };
                 return (
                   <tr key={en.id} className="align-top">
-                    <td className="px-3 py-3">
+                    <td className="max-w-[230px] px-3 py-3">
                       <span className="block font-mono font-bold text-slate-900">
                         {en.registrationCode}
                       </span>
-                      <span className="text-[11px] text-slate-500">
+
+                      {en.accessToken ? (
+                        <div className="mt-1.5 space-y-1 rounded-lg border border-slate-200 bg-slate-50 p-2">
+                          <span className="flex items-center gap-1 text-[10px] font-bold uppercase text-slate-500">
+                            <KeyRound className="h-3 w-3 text-brand-600" />
+                            Token Akses:
+                          </span>
+                          <span className="block break-all font-mono text-[10px] font-semibold text-brand-900">
+                            {en.accessToken}
+                          </span>
+                          <div className="flex flex-wrap gap-1 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const textToCopy = `Kode: ${en.registrationCode}\nToken: ${en.accessToken}`;
+                                navigator.clipboard?.writeText(textToCopy);
+                                setCopiedRowId(en.id);
+                                setTimeout(() => setCopiedRowId(""), 1800);
+                              }}
+                              className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-700 hover:bg-slate-100"
+                            >
+                              {copiedRowId === en.id ? (
+                                <>
+                                  <Check className="h-2.5 w-2.5 text-emerald-600" />
+                                  Tersalin
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="h-2.5 w-2.5" />
+                                  Salin
+                                </>
+                              )}
+                            </button>
+
+                            <a
+                              href={buildWhatsAppUrl(
+                                en.applicantPhone,
+                                (() => {
+                                  const origin =
+                                    typeof window !== "undefined"
+                                      ? window.location.origin
+                                      : "";
+                                  const accessLink =
+                                    en.serviceType === "TOEFL_PREDICTION"
+                                      ? `${origin}/toefl?regCode=${encodeURIComponent(
+                                          en.registrationCode
+                                        )}&regToken=${encodeURIComponent(
+                                          en.accessToken!
+                                        )}`
+                                      : `${origin}/cek-pendaftaran?code=${encodeURIComponent(
+                                          en.registrationCode
+                                        )}&token=${encodeURIComponent(
+                                          en.accessToken!
+                                        )}`;
+                                  return `Halo ${en.applicantName}, akses ${
+                                    SERVICE_TYPE_LABELS[en.serviceType] ||
+                                    en.serviceType
+                                  } Anda sudah siap:\n\nKode: ${
+                                    en.registrationCode
+                                  }\nToken: ${en.accessToken}\n\nLink langsung:\n${accessLink}`;
+                                })()
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-emerald-700"
+                            >
+                              <MessageCircle className="h-2.5 w-2.5" />
+                              Kirim WA
+                            </a>
+
+                            <button
+                              type="button"
+                              onClick={() => regenerateEnrollmentToken(en.id)}
+                              title="Reset token akses baru"
+                              className="inline-flex items-center gap-0.5 rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[10px] font-medium text-slate-500 hover:bg-slate-100"
+                            >
+                              <RefreshCw className="h-2.5 w-2.5" />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => regenerateEnrollmentToken(en.id)}
+                          className="mt-1.5 inline-flex items-center gap-1 rounded border border-brand-200 bg-brand-50 px-2 py-1 text-[10px] font-bold text-brand-800 hover:bg-brand-100"
+                        >
+                          <KeyRound className="h-3 w-3" /> Buat Token Akses
+                        </button>
+                      )}
+
+                      <span className="mt-1.5 block text-[11px] text-slate-500">
                         {formatDateId(en.createdAt)}
                       </span>
                     </td>
@@ -552,8 +844,29 @@ export default function AdminDashboardClient() {
                         {st.label}
                       </span>
                       <span className="mt-1 block text-[10px] font-mono text-slate-500">
-                        Moodle: {en.moodleEnrolStatus}
+                        {en.serviceType === "TOEFL_PREDICTION"
+                          ? `TOEFL: ${en.toeflAttemptsUsed ?? 0}/${en.toeflMaxAttempts ?? 2} · ${en.assignedToeflPackId || "Belum kunci soal"}`
+                          : `Moodle: ${en.moodleEnrolStatus}`}
                       </span>
+                      {en.serviceType === "TOEFL_PREDICTION" &&
+                        (en.toeflAttemptsUsed ?? 0) === 0 && (
+                          <select
+                            aria-label="Pilih paket soal TOEFL"
+                            value={en.assignedToeflPackId || ""}
+                            onChange={(e) =>
+                              updateToeflPackAssignment(
+                                en.id,
+                                e.target.value || null
+                              )
+                            }
+                            className="mt-1 w-full rounded border border-slate-200 bg-white px-1.5 py-1 text-[10px] text-slate-700"
+                          >
+                            <option value="">Otomatis saat Tes #1</option>
+                            <option value="final-test-1">Kunci: Test 1</option>
+                            <option value="final-test-2">Kunci: Test 2</option>
+                            <option value="final-test-3">Kunci: Test 3</option>
+                          </select>
+                        )}
                     </td>
                     <td className="px-3 py-3">
                       <div className="flex flex-col gap-1.5">
@@ -938,6 +1251,116 @@ export default function AdminDashboardClient() {
       {/* TAB 5: COMMISSIONS & SETTINGS */}
       {tab === "SETTINGS" && settingsDraft && (
         <div className="mt-6 grid gap-8 lg:grid-cols-2">
+          {/* Menu Feature Toggles (Live Visibilitas Publik) */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Kontrol Visibilitas Menu Website (Publik vs Pengembangan)
+                </h2>
+                <p className="mt-1 text-xs text-slate-600">
+                  Menu yang dinonaktifkan otomatis hilang dari navigasi, beranda,
+                  footer, widget WhatsApp, dan pendaftaran publik — sementara
+                  Admin tetap dapat membuka tautan preview untuk pengujian.
+                </p>
+              </div>
+              <span className="rounded-full bg-brand-50 px-3 py-1 text-[11px] font-bold text-brand-700">
+                Perubahan Langsung Aktif (Real-time)
+              </span>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {(
+                [
+                  {
+                    field: "enableToefl",
+                    label: "TOEFL Prediction",
+                    href: "/toefl",
+                    desc: "Ujian simulasi, skor, token & verifikasi sertifikat",
+                  },
+                  {
+                    field: "enableWebSolutions",
+                    label: "Web & Sistem IT",
+                    href: "/solusi-it",
+                    desc: "Jasa company profile, web app custom & konsultasi",
+                  },
+                  {
+                    field: "enableLmsServices",
+                    label: "Layanan LMS",
+                    href: "/lms",
+                    desc: "Paket instalasi & sewa Moodle sekolah/kampus",
+                  },
+                  {
+                    field: "enableOnlineClasses",
+                    label: "Kelas Online",
+                    href: "/kelas",
+                    desc: "Katalog kelas belajar & pendaftaran kelas/trial",
+                  },
+                ] as const
+              ).map((item) => {
+                const active = settingsDraft[item.field];
+                return (
+                  <div
+                    key={item.field}
+                    className={`flex flex-col justify-between rounded-xl border p-4 transition ${
+                      active
+                        ? "border-emerald-200 bg-emerald-50/40"
+                        : "border-slate-200 bg-slate-50/70"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                            active
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-slate-200 text-slate-700"
+                          }`}
+                        >
+                          {active ? "AKTIF DI UMUM" : "NONAKTIF"}
+                        </span>
+                        <button
+                          type="button"
+                          role="switch"
+                          aria-checked={active}
+                          aria-label={`Toggle ${item.label}`}
+                          onClick={() =>
+                            toggleMenuVisibility(item.field, item.label, !active)
+                          }
+                          className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-1 ${
+                            active ? "bg-emerald-600" : "bg-slate-300"
+                          }`}
+                        >
+                          <span
+                            className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow transition duration-200 ${
+                              active ? "translate-x-5" : "translate-x-0"
+                            }`}
+                          />
+                        </button>
+                      </div>
+                      <h3 className="mt-3 text-sm font-bold text-slate-900">
+                        {item.label}
+                      </h3>
+                      <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+                        {item.desc}
+                      </p>
+                    </div>
+                    <div className="mt-3 border-t border-slate-200/70 pt-2.5">
+                      <Link
+                        href={item.href}
+                        target="_blank"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-700 hover:text-brand-800"
+                      >
+                        Buka / Preview {item.href}
+                        <ExternalLink className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Settings Form */}
           <form
             onSubmit={handleSaveSettings}
@@ -1042,6 +1465,23 @@ export default function AdminDashboardClient() {
                     })
                   }
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  String QRIS Merchant Resmi (Opsional — contoh: 000201010211...)
+                </label>
+                <input
+                  type="text"
+                  value={settingsDraft.qrisPayload || ""}
+                  onChange={(e) =>
+                    setSettingsDraft({
+                      ...settingsDraft,
+                      qrisPayload: e.target.value,
+                    })
+                  }
+                  placeholder="Tempel payload teks QRIS resmi merchant di sini (kosongkan jika QR diarahkan ke WhatsApp Admin)"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-xs"
                 />
               </div>
               <div>

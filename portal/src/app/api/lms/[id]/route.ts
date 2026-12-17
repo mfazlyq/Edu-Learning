@@ -3,10 +3,26 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { getClientIp } from "@/lib/rate-limit";
 import {
+  VALID_INSTITUTION_PAYMENT_STATUSES,
   VALID_INSTITUTION_STAGES,
+  assertAllowedKeys,
   cleanText,
+  parseEnum,
   parseJsonObject,
+  parseStrictBoolean,
 } from "@/lib/validation";
+
+const ALLOWED_LMS_PATCH_KEYS = new Set([
+  "stage",
+  "paymentStatus",
+  "dbNameIsolated",
+  "domainRequested",
+  "twoFactorEnabled",
+  "httpsEnabled",
+  "markBackupNow",
+  "markRestoreTestNow",
+  "notes",
+]);
 
 export async function PATCH(
   req: Request,
@@ -31,53 +47,129 @@ export async function PATCH(
     }
     const body = bodyRes.data;
 
-    if (
-      body.stage !== undefined &&
-      !VALID_INSTITUTION_STAGES.has(String(body.stage))
-    ) {
-      return NextResponse.json(
-        { error: "Stage lembaga tidak valid." },
-        { status: 400 }
-      );
+    const keyCheck = assertAllowedKeys(body, ALLOWED_LMS_PATCH_KEYS);
+    if (!keyCheck.ok) {
+      return NextResponse.json({ error: keyCheck.error }, { status: 400 });
     }
 
-    if (
-      body.dbNameIsolated !== undefined &&
-      !/^[a-z][a-z0-9_]{2,40}$/.test(String(body.dbNameIsolated))
-    ) {
-      return NextResponse.json(
-        { error: "Format nama database terisolasi tidak valid." },
-        { status: 400 }
+    const data: Record<string, unknown> = {};
+
+    if (body.stage !== undefined) {
+      const check = parseEnum(body.stage, VALID_INSTITUTION_STAGES, "stage");
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+      data.stage = check.value;
+    }
+
+    if (body.paymentStatus !== undefined) {
+      const check = parseEnum(
+        body.paymentStatus,
+        VALID_INSTITUTION_PAYMENT_STATUSES,
+        "paymentStatus"
       );
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+      data.paymentStatus = check.value;
+    }
+
+    if (body.dbNameIsolated !== undefined) {
+      if (
+        typeof body.dbNameIsolated !== "string" ||
+        !/^[a-z][a-z0-9_]{2,40}$/.test(body.dbNameIsolated)
+      ) {
+        return NextResponse.json(
+          { error: "Format nama database terisolasi tidak valid." },
+          { status: 400 }
+        );
+      }
+      data.dbNameIsolated = body.dbNameIsolated;
+    }
+
+    if (body.domainRequested !== undefined) {
+      if (body.domainRequested === null || body.domainRequested === "") {
+        data.domainRequested = null;
+      } else {
+        const cleanedDomain = cleanText(
+          typeof body.domainRequested === "string"
+            ? body.domainRequested.toLowerCase()
+            : body.domainRequested,
+          150
+        );
+        if (
+          !cleanedDomain ||
+          !/^[a-z0-9][a-z0-9.-]{1,148}[a-z0-9]$/.test(cleanedDomain)
+        ) {
+          return NextResponse.json(
+            { error: "Format domainRequested tidak valid." },
+            { status: 400 }
+          );
+        }
+        data.domainRequested = cleanedDomain;
+      }
+    }
+
+    if (body.twoFactorEnabled !== undefined) {
+      const check = parseStrictBoolean(
+        body.twoFactorEnabled,
+        "twoFactorEnabled"
+      );
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+      data.twoFactorEnabled = check.value;
+    }
+
+    if (body.httpsEnabled !== undefined) {
+      const check = parseStrictBoolean(body.httpsEnabled, "httpsEnabled");
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+      data.httpsEnabled = check.value;
+    }
+
+    if (body.markBackupNow !== undefined) {
+      const check = parseStrictBoolean(body.markBackupNow, "markBackupNow");
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+      if (check.value) {
+        data.lastBackupAt = new Date();
+      }
+    }
+
+    if (body.markRestoreTestNow !== undefined) {
+      const check = parseStrictBoolean(
+        body.markRestoreTestNow,
+        "markRestoreTestNow"
+      );
+      if (!check.ok) {
+        return NextResponse.json({ error: check.error }, { status: 400 });
+      }
+      if (check.value) {
+        data.lastRestoreTestAt = new Date();
+      }
+    }
+
+    if (body.notes !== undefined) {
+      if (body.notes === null || body.notes === "") {
+        data.notes = null;
+      } else {
+        const cleanedNotes = cleanText(body.notes, 1000);
+        if (!cleanedNotes) {
+          return NextResponse.json(
+            { error: "notes wajib berupa teks maksimal 1000 karakter." },
+            { status: 400 }
+          );
+        }
+        data.notes = cleanedNotes;
+      }
     }
 
     const updated = await prisma.institutionLead.update({
       where: { id },
-      data: {
-        ...(body.stage !== undefined ? { stage: String(body.stage) } : {}),
-        ...(body.paymentStatus !== undefined
-          ? { paymentStatus: String(body.paymentStatus) }
-          : {}),
-        ...(body.dbNameIsolated !== undefined
-          ? { dbNameIsolated: String(body.dbNameIsolated) }
-          : {}),
-        ...(body.domainRequested !== undefined
-          ? {
-              domainRequested: cleanText(body.domainRequested, 150) || null,
-            }
-          : {}),
-        ...(body.twoFactorEnabled !== undefined
-          ? { twoFactorEnabled: Boolean(body.twoFactorEnabled) }
-          : {}),
-        ...(body.httpsEnabled !== undefined
-          ? { httpsEnabled: Boolean(body.httpsEnabled) }
-          : {}),
-        ...(body.markBackupNow ? { lastBackupAt: new Date() } : {}),
-        ...(body.markRestoreTestNow ? { lastRestoreTestAt: new Date() } : {}),
-        ...(body.notes !== undefined
-          ? { notes: cleanText(body.notes, 1000) || null }
-          : {}),
-      },
+      data,
     });
 
     await prisma.auditLog.create({

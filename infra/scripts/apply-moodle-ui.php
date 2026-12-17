@@ -65,77 +65,143 @@ body {
     }
 }
 
-// 2. Top Navbar bergaya modern gradient biru-navy
+// 2. Top Navbar bergaya modern gradient biru-navy (kompatibel Moodle 5.3 Design System & Boost)
 .navbar.fixed-top {
     background: linear-gradient(95deg, #0f172a 0%, #1e3a8a 55%, #1d4ed8 100%) !important;
     border-bottom: 1px solid rgba(255, 255, 255, 0.14) !important;
     box-shadow: 0 4px 20px rgba(15, 23, 42, 0.18);
+
+    // Override token @moodlehq/design-system (MDS) khusus di area navbar gelap
+    --mds-text-default: #ffffff;
+    --mds-text-subtle: rgba(248, 250, 252, 0.9);
+    --mds-text-muted: rgba(226, 232, 240, 0.72);
+    --mds-bg-nav-pill-hover: rgba(255, 255, 255, 0.14);
+    --mds-bg-nav-pill-pressed: rgba(255, 255, 255, 0.22);
+    --mds-bg-nav-pill-selected: rgba(255, 255, 255, 0.22);
+    --mds-bg-interactive-primary-default: #38bdf8;
+    --mds-bg-switch-track-default: rgba(255, 255, 255, 0.28);
+    --mds-bg-switch-track-hover: rgba(255, 255, 255, 0.42);
+    --bs-navbar-color: rgba(255, 255, 255, 0.92);
+    --bs-navbar-hover-color: #ffffff;
+    --bs-navbar-active-color: #ffffff;
 
     .navbar-brand {
         color: #ffffff !important;
         font-weight: 800;
         letter-spacing: -0.02em;
         .logo {
-            max-height: 38px;
+            max-height: 40px;
+            width: auto;
+            background-color: #ffffff;
+            padding: 3px 10px;
+            border-radius: 0.55rem;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.22);
+            object-fit: contain;
         }
     }
 
     .primary-navigation .nav-link,
     .primary-navigation .more-nav > .nav-item > .nav-link,
+    .primary-navigation .mds-nav-pill,
+    .primary-navigation .mds-nav-pill:visited,
+    .primary-navigation .mds-nav-pill__label,
     #usernavigation .nav-link,
     #usernavigation .btn,
     .usermenu .dropdown-toggle,
     .usermenu .usertext,
     .login a {
-        color: rgba(255, 255, 255, 0.92) !important;
+        color: rgba(255, 255, 255, 0.93) !important;
     }
 
-    .primary-navigation .nav-link {
-        border-radius: 0.55rem;
-        margin: 0.65rem 0.2rem;
-        padding: 0 0.85rem !important;
-        height: calc(100% - 1.3rem) !important;
-        font-weight: 600;
-        font-size: 0.9rem;
-        transition: background-color 0.18s ease, color 0.18s ease;
+    .primary-navigation .more-nav {
+        align-items: center;
+        gap: 0.3rem;
+    }
 
-        &:hover {
-            background-color: rgba(255, 255, 255, 0.14) !important;
+    .primary-navigation .nav-item {
+        display: flex;
+        align-items: center;
+    }
+
+    .primary-navigation .nav-link,
+    .primary-navigation .mds-nav-pill {
+        border-radius: 0.6rem !important;
+        margin: 0 0.05rem;
+        padding: 0.48rem 0.85rem !important;
+        height: auto !important;
+        min-height: 36px;
+        font-weight: 600;
+        font-size: 0.88rem;
+        border-top: 0 !important;
+        border-bottom: 0 !important;
+        transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+
+        &:hover,
+        &:focus {
+            background-color: rgba(255, 255, 255, 0.15) !important;
             color: #ffffff !important;
         }
 
-        &.active {
+        &.active,
+        &.mds-nav-pill--selected,
+        &.mds-nav-pill--selected:visited {
             background-color: rgba(255, 255, 255, 0.22) !important;
             color: #ffffff !important;
             border-bottom: 0 !important;
-            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+            box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.34);
+        }
+
+        &.active::before,
+        .mds-nav-pill__indicator {
+            background-color: #38bdf8 !important;
+            width: 6px;
+            height: 6px;
         }
     }
 
     .icon,
     .fa {
-        color: rgba(255, 255, 255, 0.9) !important;
+        color: rgba(255, 255, 255, 0.92) !important;
     }
 
     .divider {
-        background-color: rgba(255, 255, 255, 0.2) !important;
+        background-color: rgba(255, 255, 255, 0.22) !important;
+        border-color: rgba(255, 255, 255, 0.22) !important;
     }
 
     .navbar-toggler-icon {
         filter: invert(1);
     }
 
+    .usermenu .userinitials {
+        background-color: #ffffff !important;
+        color: #1e3a8a !important;
+        font-weight: 700;
+    }
+
     .dropdown-menu {
+        --mds-text-default: #1e293b;
+        --mds-text-subtle: #475569;
+        --mds-text-muted: #64748b;
+        --mds-bg-nav-pill-hover: #f1f5f9;
+        --mds-bg-nav-pill-selected: #eff6ff;
         border-radius: 0.85rem;
         border: 1px solid #e2e8f0;
         box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
         .dropdown-item, .icon, .fa {
             color: #1e293b !important;
         }
+        .dropdown-item:hover,
+        .dropdown-item:focus {
+            background-color: #eff6ff !important;
+            color: #1d4ed8 !important;
+        }
     }
 
-    .editmode-switch-form label {
-        color: rgba(255, 255, 255, 0.9) !important;
+    .editmode-switch-form label,
+    .editmode-switch-form .mds-switch-label {
+        color: rgba(255, 255, 255, 0.95) !important;
+        font-weight: 500;
     }
 }
 
@@ -510,12 +576,27 @@ SCSS;
 set_config('scsspre', $scsspre, 'theme_boost');
 set_config('scss', $scss, 'theme_boost');
 
-echo "=== [2/5] Memasang Logo & Background Login SVG EduCore ===\n";
+echo "=== [2/5] Memasang Logo PT. Digilearn Technology & Background Login EduCore ===\n";
 
 $syscontext = context_system::instance();
 $fs = get_file_storage();
 
-// Logo SVG untuk Navbar & Login
+// Cari file logo PT resmi (JPEG/PNG) dari asset container atau path override
+$logoCandidates = array_filter([
+    getenv('EDUCORE_LOGO_PATH') ?: null,
+    '/opt/educore-assets/digilearn-logo.jpg',
+    '/tmp/digilearn-logo.jpg',
+]);
+
+$customLogoPath = null;
+foreach ($logoCandidates as $candidate) {
+    if (is_string($candidate) && $candidate !== '' && is_file($candidate) && is_readable($candidate)) {
+        $customLogoPath = $candidate;
+        break;
+    }
+}
+
+// Fallback SVG bila file logo raster tidak tersedia
 $logoSvg = <<<'SVG'
 <svg xmlns="http://www.w3.org/2000/svg" width="220" height="52" viewBox="0 0 220 52" fill="none">
   <defs>
@@ -527,17 +608,17 @@ $logoSvg = <<<'SVG'
   <rect x="2" y="4" width="44" height="44" rx="12" fill="url(#g)"/>
   <path d="M24 14L10 21L24 28L38 21L24 14Z" fill="#ffffff"/>
   <path d="M15 24.5V32.5C15 35 19 37.5 24 37.5C29 37.5 33 35 33 32.5V24.5L24 29L15 24.5Z" fill="#dbeafe"/>
-  <text x="58" y="31" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800" fill="#1e3a8a">EduCore</text>
-  <text x="59" y="43" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="9.5" font-weight="600" fill="#64748b">LEARNING MANAGEMENT SYSTEM</text>
+  <text x="58" y="31" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="22" font-weight="800" fill="#1e3a8a">Digilearn</text>
+  <text x="59" y="43" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="9.5" font-weight="600" fill="#64748b">PT. DIGILEARN TECHNOLOGY INDONESIA</text>
 </svg>
 SVG;
 
 $compactSvg = <<<'SVG'
-<svg xmlns="http://www.w3.org/2000/svg" width="160" height="40" viewBox="0 0 160 40" fill="none">
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="40" viewBox="0 0 180 40" fill="none">
   <rect x="2" y="4" width="32" height="32" rx="9" fill="#2563eb"/>
   <path d="M18 11L8 16L18 21L28 16L18 11Z" fill="#ffffff"/>
   <path d="M11.5 18.5V24.5C11.5 26.5 14.5 28.5 18 28.5C21.5 28.5 24.5 26.5 24.5 24.5V18.5L18 22L11.5 18.5Z" fill="#bfdbfe"/>
-  <text x="42" y="26" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="18" font-weight="800" fill="#ffffff">EduCore</text>
+  <text x="42" y="26" font-family="system-ui, -apple-system, Segoe UI, sans-serif" font-size="17" font-weight="800" fill="#1e3a8a">Digilearn</text>
 </svg>
 SVG;
 
@@ -572,15 +653,30 @@ $storeLogo = function(string $component, string $filearea, string $filename, str
     set_config($filearea, '/' . $filename, $component);
 };
 
-$storeLogo('core_admin', 'logo', 'educore-logo.svg', $logoSvg);
-$storeLogo('core_admin', 'logocompact', 'educore-compact.svg', $compactSvg);
+if ($customLogoPath !== null) {
+    $logoBytes = file_get_contents($customLogoPath);
+    if ($logoBytes === false) {
+        fwrite(STDERR, "[ERROR] Gagal membaca file logo: {$customLogoPath}\n");
+        exit(1);
+    }
+    $ext = strtolower(pathinfo($customLogoPath, PATHINFO_EXTENSION) ?: 'jpg');
+    $logoFilename = 'digilearn-logo.' . $ext;
+    $compactFilename = 'digilearn-compact.' . $ext;
+    $storeLogo('core_admin', 'logo', $logoFilename, $logoBytes);
+    $storeLogo('core_admin', 'logocompact', $compactFilename, $logoBytes);
+    echo "  + Logo PT. Digilearn Technology terpasang dari {$customLogoPath}\n";
+} else {
+    $storeLogo('core_admin', 'logo', 'educore-logo.svg', $logoSvg);
+    $storeLogo('core_admin', 'logocompact', 'educore-compact.svg', $compactSvg);
+    echo "  ! Asset digilearn-logo.jpg tidak ditemukan; memakai fallback SVG.\n";
+}
 $storeLogo('theme_boost', 'loginbackgroundimage', 'educore-login-bg.svg', $loginBgSvg);
 
 echo "=== [3/5] Mengisi Beranda LMS (Site Home) & Pengaturan Navigasi ===\n";
 
-$heroHtml = <<<'HTML'
+$heroHtml = <<<HTML
 <div class="educore-hero">
-  <span class="educore-pill">Moodle 5.3 LTS · Terintegrasi dengan Portal EduCore</span>
+  <span class="educore-pill">PT. Digilearn Technology Indonesia · Moodle 5.3 LTS LMS</span>
   <h2>Selamat Datang di Ruang Belajar EduCore LMS</h2>
   <p>Akses video materi, modul terstruktur, kuis latihan, forum tanya jawab, dan jadwal sesi tatap maya dalam satu tempat yang rapi.</p>
   <div class="educore-actions">
@@ -779,4 +875,5 @@ foreach ($sampleCourses as $idx => $spec) {
 echo "=== [5/5] Membersihkan Cache Tema & Kompilasi SCSS ===\n";
 theme_reset_all_caches();
 purge_all_caches();
-echo "=== Selesai! UI/UX Moodle EduCore aktif di http://localhost:8080 ===\n";
+$targetWwwRoot = $CFG->wwwroot ?? getenv('MOODLE_WWWROOT') ?: '';
+echo "=== Selesai! UI/UX Moodle EduCore aktif di {$targetWwwRoot} ===\n";

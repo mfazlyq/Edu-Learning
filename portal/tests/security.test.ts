@@ -1,28 +1,60 @@
 import { describe, it, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEV_SESSION_COOKIE_NAME,
+  HOST_SESSION_COOKIE_NAME,
+  decryptAdminToken,
+  encryptAdminToken,
   generateLookupToken,
   getAuthSecret,
+  getSessionCookieConfig,
   hashLookupToken,
   signSessionToken,
   verifyLookupToken,
   verifySessionToken,
 } from "../src/lib/auth";
-import { checkRateLimit, resetRateLimitsForTests } from "../src/lib/rate-limit";
+import {
+  checkRateLimit,
+  checkRateLimitAsync,
+  getClientIp,
+  hashRateLimitKeyPart,
+  resetRateLimitsForTests,
+  setRateLimitBackendForTests,
+} from "../src/lib/rate-limit";
 import {
   toPublicCourseDto,
   toPublicEnrollmentDto,
   toPublicToeflVerificationDto,
 } from "../src/lib/dto";
-import { cleanText, isValidEmail, normalizePhone } from "../src/lib/validation";
+import {
+  computeToeflSectionScore,
+  computeToeflTotalScore,
+} from "../src/lib/constants";
+import {
+  getExamPackById,
+  toPublicExamQuestions,
+} from "../src/lib/toefl-exams";
+import {
+  VALID_INSTITUTION_PAYMENT_STATUSES,
+  assertAllowedKeys,
+  cleanText,
+  isValidEmail,
+  normalizePhone,
+  parseEnum,
+  parseIntInRange,
+  parseOptionalHttpUrl,
+  parseStrictBoolean,
+} from "../src/lib/validation";
 
 describe("Auth & Session Security", () => {
   beforeEach(() => {
     process.env.AUTH_SECRET =
       "test-secret-key-with-more-than-32-characters-123456";
+    delete process.env.COOKIE_SECURE;
+    process.env.TRUST_PROXY = "false";
   });
 
-  it("menolak AUTH_SECRET kosong atau terlalu pendek atau placeholder", () => {
+  it("menolak AUTH_SECRET kosong, terlalu pendek, berulang, atau placeholder", () => {
     process.env.AUTH_SECRET = "";
     assert.throws(() => getAuthSecret());
 
@@ -31,9 +63,15 @@ describe("Auth & Session Security", () => {
 
     process.env.AUTH_SECRET = "educore-dev-secret-change-in-production-2026";
     assert.throws(() => getAuthSecret());
+
+    process.env.AUTH_SECRET = "a".repeat(40);
+    assert.throws(() => getAuthSecret());
+
+    process.env.AUTH_SECRET = "my-changeme-placeholder-secret-value-1234";
+    assert.throws(() => getAuthSecret());
   });
 
-  it("memverifikasi token HMAC valid dan menolak signature palsu atau kedaluwarsa", () => {
+  it("memverifikasi token HMAC valid dan menolak signature palsu, iat/exp invalid, atau role palsu", () => {
     const token = signSessionToken({
       userId: "u1",
       email: "user@example.test",
@@ -44,6 +82,8 @@ describe("Auth & Session Security", () => {
     assert.ok(verified);
     assert.equal(verified.userId, "u1");
     assert.equal(verified.role, "ADMIN");
+    assert.ok(typeof verified.iat === "number" && verified.iat > 0);
+    assert.ok(verified.exp > verified.iat);
 
     const tampered = `${token.slice(0, -2)}xx`;
     assert.equal(verifySessionToken(tampered), null);
@@ -53,6 +93,46 @@ describe("Auth & Session Security", () => {
       -1000
     );
     assert.equal(verifySessionToken(expiredToken), null);
+
+    // Payload tanpa iat harus ditolak
+    const crypto = require("node:crypto") as typeof import("node:crypto");
+    const badData = Buffer.from(
+      JSON.stringify({
+        userId: "u1",
+        email: "user@example.test",
+        role: "ADMIN",
+        exp: Date.now() + 60_000,
+      })
+    ).toString("base64url");
+    const badSig = crypto
+      .createHmac("sha256", getAuthSecret())
+      .update(badData)
+      .digest("base64url");
+    assert.equal(verifySessionToken(`${badData}.${badSig}`), null);
+  });
+
+  it("hanya memakai prefix __Host- ketika HTTPS/Secure aktif dengan Path=/", () => {
+    const httpReq = new Request("http://127.0.0.1:3000/api/auth/login");
+    const httpCfg = getSessionCookieConfig(httpReq);
+    assert.equal(httpCfg.name, DEV_SESSION_COOKIE_NAME);
+    assert.equal(httpCfg.options.secure, false);
+    assert.equal(httpCfg.options.httpOnly, true);
+    assert.equal(httpCfg.options.path, "/");
+
+    const httpsReq = new Request("https://portal.example.com/api/auth/login");
+    const httpsCfg = getSessionCookieConfig(httpsReq);
+    assert.equal(httpsCfg.name, HOST_SESSION_COOKIE_NAME);
+    assert.equal(httpsCfg.options.secure, true);
+    assert.equal(httpsCfg.options.httpOnly, true);
+    assert.equal(httpsCfg.options.path, "/");
+
+    process.env.TRUST_PROXY = "true";
+    const proxiedReq = new Request("http://127.0.0.1:3000/api/auth/login", {
+      headers: { "x-forwarded-proto": "https" },
+    });
+    const proxiedCfg = getSessionCookieConfig(proxiedReq);
+    assert.equal(proxiedCfg.name, HOST_SESSION_COOKIE_NAME);
+    assert.equal(proxiedCfg.options.secure, true);
   });
 
   it("memverifikasi lookup token kriptografis secara constant-time", () => {
@@ -62,30 +142,112 @@ describe("Auth & Session Security", () => {
     assert.equal(verifyLookupToken(raw, hashed), true);
     assert.equal(verifyLookupToken("wrong-token", hashed), false);
     assert.equal(verifyLookupToken(raw, null), false);
+
+    const enc = encryptAdminToken(raw);
+    assert.notEqual(enc, raw);
+    assert.equal(decryptAdminToken(enc), raw);
+    assert.equal(decryptAdminToken(`${enc.slice(0, -2)}zz`), null);
+    assert.equal(decryptAdminToken(null), null);
   });
 });
 
-describe("Rate Limiting & Input Validation", () => {
+describe("Rate Limiting, Trusted Proxy & Input Validation", () => {
   beforeEach(() => {
     resetRateLimitsForTests();
+    setRateLimitBackendForTests(null);
+    process.env.TRUST_PROXY = "false";
+    delete process.env.TRUSTED_PROXY_IPS;
   });
 
-  it("membatasi permintaan setelah melewati batas dalam window waktu", () => {
+  it("membatasi permintaan setelah melewati batas dalam window waktu dan menghash identifier sensitif", async () => {
     for (let i = 0; i < 3; i++) {
       assert.equal(checkRateLimit("k1", 3, 60_000).allowed, true);
     }
     const blocked = checkRateLimit("k1", 3, 60_000);
     assert.equal(blocked.allowed, false);
     assert.ok(blocked.retryAfterSeconds >= 1);
+
+    const hashedEmail = hashRateLimitKeyPart("SensitiveUser@Example.test");
+    assert.equal(hashedEmail.includes("sensitiveuser"), false);
+    assert.equal(hashedEmail.length, 24);
+
+    // Uji abstraction backend (mock Redis-like backend)
+    let calls = 0;
+    setRateLimitBackendForTests({
+      name: "redis",
+      async consume() {
+        calls += 1;
+        return { allowed: true, remaining: 5, retryAfterSeconds: 60 };
+      },
+    });
+    const asyncRes = await checkRateLimitAsync("k-async", 6, 60_000);
+    assert.equal(calls, 1);
+    assert.equal(asyncRes.remaining, 5);
   });
 
-  it("memvalidasi email, telepon Indonesia, dan panjang teks", () => {
+  it("mengabaikan X-Forwarded-For palsu saat TRUST_PROXY=false dan mem-parsing right-to-left saat TRUST_PROXY=true", () => {
+    process.env.TRUST_PROXY = "false";
+    const spoofedReq = new Request("http://localhost:3000/api/auth/login", {
+      headers: {
+        "x-forwarded-for": "1.2.3.4",
+        "x-real-ip": "5.6.7.8",
+      },
+    });
+    assert.equal(getClientIp(spoofedReq), "untrusted-proxy-direct");
+
+    process.env.TRUST_PROXY = "true";
+    process.env.TRUSTED_PROXY_IPS = "127.0.0.1,172.16.0.0/12";
+    const proxiedReq = new Request("http://localhost:3000/api/auth/login", {
+      headers: {
+        // Kiri (1.2.3.4) bisa dipalsukan client, kanan adalah hop nyata dari reverse proxy
+        "x-forwarded-for": "1.2.3.4, 203.0.113.42, 172.18.0.5",
+      },
+    });
+    assert.equal(getClientIp(proxiedReq), "203.0.113.42");
+  });
+
+  it("memvalidasi email, telepon Indonesia, strict boolean, integer, enum, URL, dan whitelist field", () => {
     assert.equal(isValidEmail("peserta@example.test"), true);
     assert.equal(isValidEmail("bukan-email"), false);
     assert.equal(normalizePhone("0812-3456-7890"), "6281234567890");
     assert.equal(normalizePhone("123"), null);
     assert.equal(cleanText("  Halo  ", 10), "Halo");
     assert.equal(cleanText("terlalu panjang", 5), null);
+
+    assert.equal(parseStrictBoolean(true, "flag").ok, true);
+    assert.equal(parseStrictBoolean("false", "flag").ok, false);
+    assert.equal(parseStrictBoolean(1, "flag").ok, false);
+
+    assert.equal(parseIntInRange(10, 0, 100, "n").ok, true);
+    assert.equal(parseIntInRange(10.5, 0, 100, "n").ok, false);
+    assert.equal(parseIntInRange("10", 0, 100, "n").ok, false);
+
+    assert.equal(
+      parseEnum("VERIFIED", VALID_INSTITUTION_PAYMENT_STATUSES, "paymentStatus").ok,
+      true
+    );
+    assert.equal(
+      parseEnum("HACKED", VALID_INSTITUTION_PAYMENT_STATUSES, "paymentStatus").ok,
+      false
+    );
+
+    assert.equal(
+      parseOptionalHttpUrl("https://meet.example.com/abc", 200, "liveLink").ok,
+      true
+    );
+    assert.equal(
+      parseOptionalHttpUrl("javascript:alert(1)", 200, "liveLink").ok,
+      false
+    );
+
+    assert.equal(
+      assertAllowedKeys({ a: 1 }, new Set(["a", "b"])).ok,
+      true
+    );
+    assert.equal(
+      assertAllowedKeys({ a: 1, amountDue: 0 }, new Set(["a", "b"])).ok,
+      false
+    );
   });
 });
 
@@ -162,7 +324,7 @@ describe("DTO Privacy & Non-ETS Enforcement", () => {
 
   it("menampilkan verifikasi TOEFL secara minimal dan menegaskan bukan skor resmi ETS", () => {
     const dto = toPublicToeflVerificationDto({
-      certificateCode: "TOEFL-SIM-2026-ABCD1234",
+      certificateCode: "TOEFL-SIM-2026-0123456789ABCDEF0123456789ABCDEF",
       participantName: "Bima Santoso",
       listeningScore: 55,
       structureScore: 56,
@@ -173,6 +335,22 @@ describe("DTO Privacy & Non-ETS Enforcement", () => {
     assert.equal(dto.isOfficialEtsScore, false);
     assert.match(dto.disclaimer, /bukan skor resmi/i);
     assert.equal("participantEmail" in dto, false);
+    assert.equal(dto.participantName, "Bima Santoso");
     assert.equal(dto.participantNameMasked, "B*** S****");
+  });
+
+  it("mengonversi skor TOEFL ITP 50/40/50 dan menghapus answerIndex dari soal publik", () => {
+    assert.equal(computeToeflSectionScore(0, 50, "LISTENING"), 31);
+    assert.equal(computeToeflSectionScore(50, 50, "LISTENING"), 68);
+    assert.equal(computeToeflSectionScore(40, 40, "STRUCTURE"), 68);
+    assert.equal(computeToeflSectionScore(50, 50, "READING"), 67);
+    assert.equal(computeToeflTotalScore(68, 68, 67), 677);
+    assert.equal(computeToeflTotalScore(31, 31, 31), 310);
+
+    const quickPack = getExamPackById("quick-sim");
+    assert.ok(quickPack);
+    const pubQs = toPublicExamQuestions(quickPack);
+    assert.ok(pubQs.length > 0);
+    assert.equal(pubQs.some((q) => "answerIndex" in q), false);
   });
 });

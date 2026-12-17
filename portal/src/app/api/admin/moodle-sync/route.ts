@@ -2,7 +2,13 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { syncVerifiedEnrollmentToMoodle } from "@/lib/moodle";
-import { cleanText, parseJsonObject } from "@/lib/validation";
+import {
+  assertAllowedKeys,
+  cleanText,
+  parseJsonObject,
+} from "@/lib/validation";
+
+const ALLOWED_MOODLE_SYNC_KEYS = new Set(["enrollmentId"]);
 
 export async function POST(req: Request) {
   const user = await getCurrentUser();
@@ -19,6 +25,11 @@ export async function POST(req: Request) {
       { error: bodyRes.error },
       { status: bodyRes.status }
     );
+  }
+
+  const keyCheck = assertAllowedKeys(bodyRes.data, ALLOWED_MOODLE_SYNC_KEYS);
+  if (!keyCheck.ok) {
+    return NextResponse.json({ error: keyCheck.error }, { status: 400 });
   }
 
   const enrollmentId = cleanText(bodyRes.data.enrollmentId, 80);

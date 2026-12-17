@@ -23,25 +23,39 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_USER: educore_ci_user
-          POSTGRES_PASSWORD: ci_ephemeral_password_only
-          POSTGRES_DB: educore_portal_test
+          POSTGRES_USER: educore_ci_super
+          POSTGRES_PASSWORD: ci_ephemeral_super_password_only
+          POSTGRES_DB: postgres
         ports:
           - 5432:5432
         options: >-
-          --health-cmd="pg_isready -U educore_ci_user -d educore_portal_test"
+          --health-cmd="pg_isready -U educore_ci_super -d postgres"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
 
     env:
-      DATABASE_URL: postgresql://educore_ci_user:ci_ephemeral_password_only@127.0.0.1:5432/educore_portal_test?schema=public
+      DATABASE_URL: postgresql://educore_portal_test_user:ci_ephemeral_portal_test_pass@127.0.0.1:5432/educore_portal_test?schema=public
       AUTH_SECRET: ci-ephemeral-auth-secret-minimum-32-characters-long
+      REDIS_URL: redis://127.0.0.1:6379
+      TRUST_PROXY: "false"
+      COOKIE_SECURE: "false"
       NEXT_PUBLIC_APP_NAME: EduCore CI
       NEXT_PUBLIC_MOODLE_URL: https://lms.example.com
       NEXT_PUBLIC_ENABLE_DEMO_LOGIN: "false"
       MOODLE_BASE_URL: ""
       MOODLE_WS_TOKEN: ""
+      MOODLE_STUDENT_ROLE_ID: "5"
 
     steps:
       - name: Checkout repository
@@ -53,6 +67,14 @@ jobs:
           node-version: "22"
           cache: "npm"
           cache-dependency-path: portal/package-lock.json
+
+      - name: Bootstrap isolated non-superuser PostgreSQL test role
+        run: |
+          PGPASSWORD=ci_ephemeral_super_password_only psql -h 127.0.0.1 -U educore_ci_super -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE educore_portal_test_user WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOINHERIT PASSWORD 'ci_ephemeral_portal_test_pass';
+          CREATE DATABASE educore_portal_test OWNER educore_portal_test_user;
+          REVOKE ALL ON DATABASE educore_portal_test FROM PUBLIC;
+          SQL
 
       - name: Install dependencies
         run: npm ci
@@ -71,6 +93,11 @@ jobs:
 
       - name: Unit tests
         run: npm test
+
+      - name: Verify seed rejects missing env or production mode
+        run: |
+          ! NODE_ENV=production ENABLE_DEV_SEED=true SEED_ADMIN_PASSWORD=ci-seed-pass-1234 SEED_DEMO_PASSWORD=ci-seed-pass-1234 npm run db:seed
+          ! ENABLE_DEV_SEED=true npm run db:seed
 
       - name: Production build
         run: npm run build

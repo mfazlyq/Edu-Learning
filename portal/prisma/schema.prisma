@@ -12,12 +12,17 @@ model SiteSetting {
   businessName                  String   @default("EduCore")
   tagline                       String   @default("Pendampingan Belajar Digital, Tes Prediksi TOEFL & Layanan Instalasi dan Sewa LMS")
   whatsappNumber                String   @default("6280000000000")
-  supportEmail                  String   @default("support@educore.local")
+  supportEmail                  String   @default("support@educore.example")
   bankName                      String   @default("BANK-CONTOH")
   bankAccountNumber             String   @default("0000000000")
   bankAccountName               String   @default("EduCore Demo Account")
   qrisLabel                     String   @default("QRIS EduCore Demo")
+  qrisPayload                   String?
   moodleTrademarkNoticeAccepted Boolean  @default(false)
+  enableToefl                   Boolean  @default(true)
+  enableWebSolutions            Boolean  @default(false)
+  enableLmsServices             Boolean  @default(false)
+  enableOnlineClasses           Boolean  @default(false)
   targetLeads                   Int      @default(100)
   targetTrials                  Int      @default(40)
   targetPaid                    Int      @default(15)
@@ -76,6 +81,7 @@ model Enrollment {
   id                String             @id @default(cuid())
   registrationCode  String             @unique
   lookupTokenHash   String?            @unique
+  lookupTokenEnc    String?
   serviceType       String // CLASS_SINGLE | CLASS_PACKAGE | FREE_TRIAL | CUSTOM_REQUEST | TOEFL_PREDICTION
   courseId          String?
   course            Course?            @relation(fields: [courseId], references: [id])
@@ -100,10 +106,13 @@ model Enrollment {
   paymentStatus     String             @default("PENDING_PAYMENT") // FREE | PENDING_PAYMENT | WAITING_VERIFICATION | VERIFIED | REJECTED
   verifiedAt        DateTime?
   adminNotes        String?
-  moodleEnrolStatus String             @default("NOT_SYNCED") // NOT_SYNCED | PENDING_CONFIG | SYNCED | UNENROLLED | FAILED
-  moodleSyncedAt    DateTime?
-  moodleSyncError   String?
-  createdAt         DateTime           @default(now())
+  moodleEnrolStatus   String             @default("NOT_SYNCED") // NOT_SYNCED | PENDING_CONFIG | SYNCED | UNENROLLED | FAILED
+  moodleSyncedAt      DateTime?
+  moodleSyncError     String?
+  toeflMaxAttempts    Int                @default(2)
+  assignedToeflPackId String?
+  toeflCompleted      Boolean            @default(false)
+  createdAt           DateTime           @default(now())
   commissions       CommissionLedger[]
   moodleSyncLogs    MoodleSyncLog[]
 
@@ -149,20 +158,27 @@ model InstitutionLead {
 }
 
 model ToeflAttempt {
-  id               String   @id @default(cuid())
-  certificateCode  String   @unique
-  verificationHash String?  @unique
-  participantName  String
-  participantEmail String
-  enrollmentCode   String?
-  listeningCorrect Int
-  structureCorrect Int
-  readingCorrect   Int
-  listeningScore   Int
-  structureScore   Int
-  readingScore     Int
-  totalScore       Int
-  completedAt      DateTime @default(now())
+  id                    String    @id @default(cuid())
+  certificateCode       String    @unique
+  verificationHash      String?   @unique
+  verificationTokenEnc  String?
+  verificationExpiresAt DateTime?
+  participantName       String
+  participantEmail      String
+  enrollmentCode        String?
+  packId                String    @default("quick-sim")
+  isPreviewOnly         Boolean   @default(false)
+  attemptNumber         Int       @default(1)
+  listeningCorrect      Int
+  structureCorrect      Int
+  readingCorrect        Int
+  listeningScore        Int
+  structureScore        Int
+  readingScore          Int
+  totalScore            Int
+  completedAt           DateTime  @default(now())
+
+  @@index([enrollmentCode, isPreviewOnly])
 }
 
 model ContentPlan {

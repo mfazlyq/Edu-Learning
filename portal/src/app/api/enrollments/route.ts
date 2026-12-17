@@ -1,7 +1,9 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import {
+  encryptAdminToken,
   generateLookupToken,
   getCurrentUser,
   hashLookupToken,
@@ -9,8 +11,9 @@ import {
 } from "@/lib/auth";
 import { toPublicEnrollmentDto } from "@/lib/dto";
 import { TOEFL_PRICE_DEFAULT } from "@/lib/constants";
+import { resolveFeatureFlags } from "@/lib/features";
 import {
-  checkRateLimit,
+  checkRateLimitAsync,
   getClientIp,
   rateLimitExceededResponse,
 } from "@/lib/rate-limit";
@@ -19,11 +22,33 @@ import {
   VALID_LEARNING_MODES,
   VALID_PAYMENT_METHODS,
   VALID_SERVICE_TYPES,
+  assertAllowedKeys,
   cleanText,
   isValidEmail,
   normalizePhone,
   parseJsonObject,
+  parseStrictBoolean,
 } from "@/lib/validation";
+
+const ALLOWED_ENROLLMENT_CREATE_KEYS = new Set([
+  "serviceType",
+  "courseId",
+  "requestedTopic",
+  "preferredMode",
+  "applicantName",
+  "applicantEmail",
+  "applicantPhone",
+  "applicantRole",
+  "isMinor",
+  "guardianName",
+  "guardianPhone",
+  "guardianConsent",
+  "antiJokiAgreed",
+  "privacyAgreed",
+  "referralCodeUsed",
+  "paymentMethod",
+  "paymentProofNote",
+]);
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -32,7 +57,11 @@ export async function GET(req: Request) {
 
   if (code) {
     const ip = getClientIp(req);
-    const limit = checkRateLimit(`enroll-lookup:${ip}`, 30, 15 * 60 * 1000);
+    const limit = await checkRateLimitAsync(
+      `enroll-lookup:${ip}`,
+      30,
+      15 * 60 * 1000
+    );
     if (!limit.allowed) {
       return rateLimitExceededResponse(limit.retryAfterSeconds);
     }
@@ -76,18 +105,51 @@ export async function GET(req: Request) {
       );
     }
 
-    const setting = await prisma.siteSetting.findUnique({
-      where: { id: "default" },
-    });
+    const [setting, toeflAttempts] = await Promise.all([
+      prisma.siteSetting.findUnique({ where: { id: "default" } }),
+      enrollment.serviceType === "TOEFL_PREDICTION"
+        ? prisma.toeflAttempt.findMany({
+            where: {
+              enrollmentCode: enrollment.registrationCode,
+              isPreviewOnly: false,
+            },
+            orderBy: [{ totalScore: "desc" }, { completedAt: "desc" }],
+            select: {
+              attemptNumber: true,
+              packId: true,
+              totalScore: true,
+              certificateCode: true,
+              completedAt: true,
+            },
+          })
+        : Promise.resolve([]),
+    ]);
 
     return NextResponse.json({
       enrollment: toPublicEnrollmentDto(enrollment),
+      toeflQuota:
+        enrollment.serviceType === "TOEFL_PREDICTION"
+          ? {
+              attemptsUsed: toeflAttempts.length,
+              maxAttempts: enrollment.toeflMaxAttempts,
+              attemptsRemaining: Math.max(
+                0,
+                enrollment.toeflMaxAttempts - toeflAttempts.length
+              ),
+              lockedPackId:
+                enrollment.assignedToeflPackId ||
+                toeflAttempts[0]?.packId ||
+                null,
+              bestScore: toeflAttempts[0]?.totalScore ?? null,
+            }
+          : null,
       paymentInfo: setting
         ? {
             bankName: setting.bankName,
             bankAccountNumber: setting.bankAccountNumber,
             bankAccountName: setting.bankAccountName,
             qrisLabel: setting.qrisLabel,
+            qrisPayload: setting.qrisPayload,
             whatsappNumber: setting.whatsappNumber,
           }
         : null,
@@ -96,7 +158,10 @@ export async function GET(req: Request) {
 
   const user = await getCurrentUser();
   if (!user) {
-    return NextResponse.json({ error: "Autentikasi diperlukan." }, { status: 401 });
+    return NextResponse.json(
+      { error: "Autentikasi diperlukan." },
+      { status: 401 }
+    );
   }
   if (user.role !== "ADMIN") {
     return NextResponse.json({ error: "Akses ditolak." }, { status: 403 });
@@ -116,7 +181,11 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const ip = getClientIp(req);
-    const limit = checkRateLimit(`enroll-create:${ip}`, 12, 15 * 60 * 1000);
+    const limit = await checkRateLimitAsync(
+      `enroll-create:${ip}`,
+      12,
+      15 * 60 * 1000
+    );
     if (!limit.allowed) {
       return rateLimitExceededResponse(limit.retryAfterSeconds);
     }
@@ -130,11 +199,43 @@ export async function POST(req: Request) {
     }
     const body = bodyRes.data;
 
+    const keyCheck = assertAllowedKeys(body, ALLOWED_ENROLLMENT_CREATE_KEYS);
+    if (!keyCheck.ok) {
+      return NextResponse.json({ error: keyCheck.error }, { status: 400 });
+    }
+
     const serviceType = String(body.serviceType || "CLASS_SINGLE");
     if (!VALID_SERVICE_TYPES.has(serviceType)) {
       return NextResponse.json(
         { error: "Jenis layanan tidak valid." },
         { status: 400 }
+      );
+    }
+
+    const [flagSetting, currentUser] = await Promise.all([
+      prisma.siteSetting.findUnique({ where: { id: "default" } }),
+      getCurrentUser(),
+    ]);
+    const flags = resolveFeatureFlags(flagSetting);
+    const isAdminUser = currentUser?.role === "ADMIN";
+
+    if (serviceType === "TOEFL_PREDICTION" && !flags.enableToefl && !isAdminUser) {
+      return NextResponse.json(
+        { error: "Pendaftaran TOEFL ITP® Prediction sedang tidak aktif." },
+        { status: 403 }
+      );
+    }
+    if (
+      serviceType !== "TOEFL_PREDICTION" &&
+      !flags.enableOnlineClasses &&
+      !isAdminUser
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Pendaftaran kelas online sedang dalam pengembangan. Saat ini layanan aktif untuk umum adalah TOEFL ITP® Prediction Test.",
+        },
+        { status: 403 }
       );
     }
 
@@ -159,20 +260,42 @@ export async function POST(req: Request) {
       !VALID_APPLICANT_ROLES.has(applicantRole)
     ) {
       return NextResponse.json(
-        { error: "Nama, email valid, nomor WhatsApp valid, dan status peserta wajib diisi." },
+        {
+          error:
+            "Nama, email valid, nomor WhatsApp valid, dan status peserta wajib diisi.",
+        },
         { status: 400 }
       );
     }
     const applicantEmail = applicantEmailRaw.toLowerCase();
 
-    const isMinor = Boolean(body.isMinor);
+    const isMinorCheck =
+      body.isMinor === undefined
+        ? { ok: true as const, value: false }
+        : parseStrictBoolean(body.isMinor, "isMinor");
+    if (!isMinorCheck.ok) {
+      return NextResponse.json({ error: isMinorCheck.error }, { status: 400 });
+    }
+    const isMinor = isMinorCheck.value;
+
+    const guardianConsentCheck =
+      body.guardianConsent === undefined
+        ? { ok: true as const, value: false }
+        : parseStrictBoolean(body.guardianConsent, "guardianConsent");
+    if (!guardianConsentCheck.ok) {
+      return NextResponse.json(
+        { error: guardianConsentCheck.error },
+        { status: 400 }
+      );
+    }
+    const guardianConsent = guardianConsentCheck.value;
+
     const guardianName = body.guardianName
       ? cleanText(body.guardianName, 120)
       : null;
     const guardianPhone = body.guardianPhone
       ? normalizePhone(body.guardianPhone)
       : null;
-    const guardianConsent = Boolean(body.guardianConsent);
 
     if (isMinor && (!guardianName || !guardianPhone || !guardianConsent)) {
       return NextResponse.json(
@@ -184,8 +307,22 @@ export async function POST(req: Request) {
       );
     }
 
-    const antiJokiAgreed = Boolean(body.antiJokiAgreed);
-    const privacyAgreed = Boolean(body.privacyAgreed);
+    const antiJokiCheck = parseStrictBoolean(
+      body.antiJokiAgreed,
+      "antiJokiAgreed"
+    );
+    const privacyCheck = parseStrictBoolean(body.privacyAgreed, "privacyAgreed");
+    if (!antiJokiCheck.ok || !privacyCheck.ok) {
+      return NextResponse.json(
+        {
+          error:
+            "Field antiJokiAgreed dan privacyAgreed wajib berupa boolean true.",
+        },
+        { status: 400 }
+      );
+    }
+    const antiJokiAgreed = antiJokiCheck.value;
+    const privacyAgreed = privacyCheck.value;
     if (!antiJokiAgreed || !privacyAgreed) {
       return NextResponse.json(
         {
@@ -240,12 +377,13 @@ export async function POST(req: Request) {
       }
     }
 
-    // Cegah duplikasi pendaftaran aktif pada email + layanan/kelas yang sama
+    // Pemeriksaan cepat sebelum transaksi (integritas concurrency ditegakkan oleh partial unique index PostgreSQL)
     const duplicate = await prisma.enrollment.findFirst({
       where: {
         applicantEmail,
         serviceType,
         courseId: course?.id ?? null,
+        toeflCompleted: false,
         paymentStatus: {
           in: ["FREE", "PENDING_PAYMENT", "WAITING_VERIFICATION", "VERIFIED"],
         },
@@ -316,7 +454,9 @@ export async function POST(req: Request) {
           : rawPaymentMethod;
 
     const paymentProofNote =
-      amountDue > 0 && typeof body.paymentProofNote === "string" && body.paymentProofNote.trim()
+      amountDue > 0 &&
+      typeof body.paymentProofNote === "string" &&
+      body.paymentProofNote.trim()
         ? cleanText(body.paymentProofNote, 300)
         : null;
 
@@ -327,19 +467,21 @@ export async function POST(req: Request) {
           ? "WAITING_VERIFICATION"
           : "PENDING_PAYMENT";
 
-    const randomSuffix = crypto.randomBytes(3).toString("hex").toUpperCase();
+    const randomSuffix = crypto.randomBytes(4).toString("hex").toUpperCase();
     const registrationCode = `EDU-${new Date()
       .toISOString()
       .slice(0, 7)
       .replace("-", "")}-${randomSuffix}`;
     const lookupToken = generateLookupToken();
     const lookupTokenHash = hashLookupToken(lookupToken);
+    const lookupTokenEnc = encryptAdminToken(lookupToken);
 
     const enrollment = await prisma.$transaction(async (tx) => {
       const created = await tx.enrollment.create({
         data: {
           registrationCode,
           lookupTokenHash,
+          lookupTokenEnc,
           serviceType,
           courseId: course?.id ?? null,
           requestedTopic,
@@ -415,6 +557,19 @@ export async function POST(req: Request) {
       { status: 201 }
     );
   } catch (err) {
+    if (
+      err instanceof Prisma.PrismaClientKnownRequestError &&
+      err.code === "P2002"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Email ini sudah memiliki pendaftaran aktif untuk layanan/kelas tersebut.",
+        },
+        { status: 409 }
+      );
+    }
+
     console.error(
       "Create enrollment error:",
       err instanceof Error ? err.message : "unknown"

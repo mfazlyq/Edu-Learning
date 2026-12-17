@@ -1,13 +1,25 @@
 import crypto from "crypto";
 import { prisma } from "./prisma";
 
+function getMoodleStudentRoleId(): number | null {
+  const raw = process.env.MOODLE_STUDENT_ROLE_ID?.trim();
+  if (!raw) return null;
+  const parsed = Number(raw);
+  if (!Number.isInteger(parsed) || parsed < 1) {
+    return null;
+  }
+  return parsed;
+}
+
 function getMoodleConfig() {
   const baseUrl = (process.env.MOODLE_BASE_URL || "").trim().replace(/\/+$/, "");
   const token = (process.env.MOODLE_WS_TOKEN || "").trim();
+  const studentRoleId = getMoodleStudentRoleId();
   return {
     baseUrl,
     token,
-    configured: Boolean(baseUrl && token),
+    studentRoleId,
+    configured: Boolean(baseUrl && token && studentRoleId !== null),
   };
 }
 
@@ -52,7 +64,7 @@ async function callMoodleWs(
     "exception" in data
   ) {
     throw new Error(
-      String(data.message || data.exception || "Moodle WS error")
+      String(data.message || data.exception || "Moodle WS error").slice(0, 300)
     );
   }
   return data;
@@ -72,9 +84,9 @@ function buildMoodleUsername(email: string): string {
 }
 
 /**
- * Sinkronisasi idempotent: ketika pendaftaran diverifikasi admin,
- * tautkan/buat akun Moodle (tanpa mengirim/mencatat password plaintext)
- * dan daftarkan ke course Moodle jika course.moodleCourseId tersedia.
+ * Sinkronisasi idempotent dan aman terhadap concurrency:
+ * ketika pendaftaran diverifikasi admin, menautkan/membuat akun Moodle
+ * (tanpa mengirim/mencatat password plaintext) dan mendaftarkan ke course Moodle.
  */
 export async function syncVerifiedEnrollmentToMoodle(
   enrollmentId: string
@@ -111,9 +123,10 @@ export async function syncVerifiedEnrollmentToMoodle(
     return { status: "PENDING_CONFIG", detail };
   }
 
-  if (!isMoodleIntegrationConfigured()) {
+  const cfg = getMoodleConfig();
+  if (!cfg.baseUrl || !cfg.token) {
     const detail =
-      "MOODLE_WS_TOKEN belum dikonfigurasi pada server; antrean sinkronisasi dicatat.";
+      "MOODLE_WS_TOKEN atau MOODLE_BASE_URL belum dikonfigurasi pada server; antrean sinkronisasi dicatat.";
     await prisma.$transaction([
       prisma.enrollment.update({
         where: { id: enrollment.id },
@@ -130,6 +143,42 @@ export async function syncVerifiedEnrollmentToMoodle(
       }),
     ]);
     return { status: "PENDING_CONFIG", detail };
+  }
+
+  if (cfg.studentRoleId === null) {
+    const detail =
+      "MOODLE_STUDENT_ROLE_ID belum dikonfigurasi (wajib integer positif sesuai role Student Moodle target).";
+    await prisma.$transaction([
+      prisma.enrollment.update({
+        where: { id: enrollment.id },
+        data: { moodleEnrolStatus: "PENDING_CONFIG", moodleSyncError: detail },
+      }),
+      prisma.moodleSyncLog.create({
+        data: {
+          action: "ENROL_USER",
+          status: "PENDING_CONFIG",
+          detail,
+          enrollmentId: enrollment.id,
+          courseId: enrollment.courseId,
+        },
+      }),
+    ]);
+    return { status: "PENDING_CONFIG", detail };
+  }
+
+  // Kunci atomik agar retry paralel tidak memanggil WS dua kali sekaligus
+  const claimed = await prisma.enrollment.updateMany({
+    where: {
+      id: enrollment.id,
+      moodleEnrolStatus: { notIn: ["SYNCED", "SYNCING"] },
+    },
+    data: { moodleEnrolStatus: "SYNCING", moodleSyncError: null },
+  });
+  if (claimed.count === 0) {
+    return {
+      status: enrollment.moodleEnrolStatus,
+      detail: "Sinkronisasi sedang berjalan atau sudah selesai.",
+    };
   }
 
   try {
@@ -178,14 +227,13 @@ export async function syncVerifiedEnrollmentToMoodle(
       throw new Error("Gagal memperoleh moodleUserId dari Moodle.");
     }
 
-    // Student roleid default di Moodle = 5
     await callMoodleWs("enrol_manual_enrol_users", {
-      "enrolments[0][roleid]": 5,
+      "enrolments[0][roleid]": cfg.studentRoleId,
       "enrolments[0][userid]": moodleUserId,
       "enrolments[0][courseid]": enrollment.course.moodleCourseId,
     });
 
-    const detail = `Enrolled moodleUserId=${moodleUserId} -> course=${enrollment.course.moodleCourseId}`;
+    const detail = `Enrolled moodleUserId=${moodleUserId} -> course=${enrollment.course.moodleCourseId} (roleid=${cfg.studentRoleId})`;
     await prisma.$transaction([
       prisma.enrollment.update({
         where: { id: enrollment.id },
@@ -209,31 +257,35 @@ export async function syncVerifiedEnrollmentToMoodle(
 
     return { status: "SYNCED", detail };
   } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Moodle sync error";
+    const rawMsg = err instanceof Error ? err.message : "Moodle sync error";
+    const safeMessage = rawMsg.slice(0, 300);
     await prisma.$transaction([
       prisma.enrollment.update({
         where: { id: enrollment.id },
-        data: { moodleEnrolStatus: "FAILED", moodleSyncError: message },
+        data: { moodleEnrolStatus: "FAILED", moodleSyncError: safeMessage },
       }),
       prisma.moodleSyncLog.create({
         data: {
           action: "ENROL_USER",
           status: "FAILED",
-          detail: message,
+          detail: safeMessage,
           enrollmentId: enrollment.id,
           courseId: enrollment.courseId,
         },
       }),
     ]);
-    return { status: "FAILED", detail: message };
+    return { status: "FAILED", detail: safeMessage };
   }
 }
 
 export async function fetchMoodleCourseCompletion(
   moodleUserId: number,
   moodleCourseId: number
-): Promise<{ configured: boolean; completedCount: number; totalCount: number } | null> {
+): Promise<{
+  configured: boolean;
+  completedCount: number;
+  totalCount: number;
+} | null> {
   if (!isMoodleIntegrationConfigured()) {
     return null;
   }
@@ -246,7 +298,9 @@ export async function fetchMoodleCourseCompletion(
       }
     )) as { statuses?: Array<{ state: number }> };
     const statuses = res.statuses || [];
-    const completedCount = statuses.filter((s) => s.state === 1 || s.state === 2).length;
+    const completedCount = statuses.filter(
+      (s) => s.state === 1 || s.state === 2
+    ).length;
     return {
       configured: true,
       completedCount,

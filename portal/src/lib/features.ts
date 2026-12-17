@@ -1,0 +1,27 @@
+export interface FeatureFlags {
+  enableToefl: boolean;
+  enableWebSolutions: boolean;
+  enableLmsServices: boolean;
+  enableOnlineClasses: boolean;
+}
+
+export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
+  enableToefl: true,
+  enableWebSolutions: false,
+  enableLmsServices: false,
+  enableOnlineClasses: false,
+};
+
+export function resolveFeatureFlags(
+  setting?: Partial<FeatureFlags> | null
+): FeatureFlags {
+  return {
+    enableToefl: setting?.enableToefl ?? DEFAULT_FEATURE_FLAGS.enableToefl,
+    enableWebSolutions:
+      setting?.enableWebSolutions ?? DEFAULT_FEATURE_FLAGS.enableWebSolutions,
+    enableLmsServices:
+      setting?.enableLmsServices ?? DEFAULT_FEATURE_FLAGS.enableLmsServices,
+    enableOnlineClasses:
+      setting?.enableOnlineClasses ?? DEFAULT_FEATURE_FLAGS.enableOnlineClasses,
+  };
+}

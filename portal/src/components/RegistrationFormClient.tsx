@@ -6,10 +6,12 @@ import {
   LEARNING_MODES,
   SERVICE_TYPE_LABELS,
   TOEFL_PRICE_DEFAULT,
-  buildWhatsAppUrl,
   formatRupiah,
 } from "@/lib/constants";
-import { CheckCircle2, KeyRound, MessageCircle, ShieldAlert } from "lucide-react";
+import { CheckCircle2, KeyRound, ShieldAlert } from "lucide-react";
+import PaymentInstructionCard, {
+  type PublicPaymentInfo,
+} from "@/components/PaymentInstructionCard";
 
 interface CourseOption {
   id: string;
@@ -20,20 +22,14 @@ interface CourseOption {
   learningMode: string;
 }
 
-interface PaymentInfo {
-  bankName: string;
-  bankAccountNumber: string;
-  bankAccountName: string;
-  qrisLabel: string;
-  whatsappNumber: string;
-}
-
 interface Props {
   courses: CourseOption[];
-  paymentInfo: PaymentInfo;
+  paymentInfo: PublicPaymentInfo;
   initialCourseId?: string;
   initialServiceType?: string;
   initialRef?: string;
+  allowClasses?: boolean;
+  allowToefl?: boolean;
 }
 
 export default function RegistrationFormClient({
@@ -42,10 +38,23 @@ export default function RegistrationFormClient({
   initialCourseId,
   initialServiceType,
   initialRef,
+  allowClasses = true,
+  allowToefl = true,
 }: Props) {
-  const [serviceType, setServiceType] = useState(
-    initialServiceType || "FREE_TRIAL"
-  );
+  const defaultServiceType = (() => {
+    if (initialServiceType === "TOEFL_PREDICTION" && allowToefl) {
+      return "TOEFL_PREDICTION";
+    }
+    if (initialServiceType && initialServiceType !== "TOEFL_PREDICTION" && allowClasses) {
+      return initialServiceType;
+    }
+    if (!allowClasses && allowToefl) {
+      return "TOEFL_PREDICTION";
+    }
+    return "FREE_TRIAL";
+  })();
+
+  const [serviceType, setServiceType] = useState(defaultServiceType);
   const [courseId, setCourseId] = useState(
     initialCourseId || courses[0]?.id || ""
   );
@@ -151,13 +160,6 @@ export default function RegistrationFormClient({
   }
 
   if (createdResult) {
-    const waText = `Halo Admin, saya sudah mendaftar layanan ${
-      SERVICE_TYPE_LABELS[createdResult.serviceType] || createdResult.serviceType
-    }.\nKode Pendaftaran: ${createdResult.registrationCode}\nNama: ${
-      createdResult.applicantName
-    }\nTagihan: ${formatRupiah(createdResult.amountDue)}`;
-    const waUrl = buildWhatsAppUrl(paymentInfo.whatsappNumber, waText);
-
     return (
       <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex items-center gap-3 text-emerald-700">
@@ -168,7 +170,7 @@ export default function RegistrationFormClient({
             </h2>
             <p className="text-sm text-slate-600">
               Simpan kode pendaftaran dan token akses rahasia Anda untuk
-              mengecek status & mengirim bukti bayar.
+              mengecek status, membayar, dan membuka akses ujian TOEFL (2x kesempatan).
             </p>
           </div>
         </div>
@@ -202,36 +204,21 @@ export default function RegistrationFormClient({
         </div>
 
         {createdResult.amountDue > 0 && (
-          <div className="mt-6 rounded-xl border border-blue-200 bg-blue-50 p-5 text-sm text-blue-950">
-            <h3 className="font-bold">
-              Instruksi Pembayaran (Verifikasi Manual Admin)
-            </h3>
-            <ul className="mt-2 space-y-1 text-xs sm:text-sm">
-              <li>
-                <strong>Transfer Bank:</strong> {paymentInfo.bankName} —{" "}
-                <span className="font-mono font-bold">
-                  {paymentInfo.bankAccountNumber}
-                </span>{" "}
-                a.n. {paymentInfo.bankAccountName}
-              </li>
-              <li>
-                <strong>QRIS:</strong> {paymentInfo.qrisLabel} (minta QR via
-                WhatsApp jika belum memiliki gambar QRIS)
-              </li>
-            </ul>
+          <div className="mt-6">
+            <PaymentInstructionCard
+              paymentInfo={paymentInfo}
+              amountDue={createdResult.amountDue}
+              registrationCode={createdResult.registrationCode}
+              applicantName={createdResult.applicantName}
+              serviceLabel={
+                SERVICE_TYPE_LABELS[createdResult.serviceType] ||
+                createdResult.serviceType
+              }
+            />
           </div>
         )}
 
         <div className="mt-6 flex flex-wrap gap-3">
-          <a
-            href={waUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"
-          >
-            <MessageCircle className="h-4 w-4" />
-            Konfirmasi ke WhatsApp Admin
-          </a>
           <Link
             href={`/cek-pendaftaran?code=${encodeURIComponent(
               createdResult.registrationCode
@@ -271,15 +258,27 @@ export default function RegistrationFormClient({
               onChange={(e) => setServiceType(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
             >
-              <option value="FREE_TRIAL">Kelas Percobaan Gratis (Rp 0)</option>
-              <option value="CLASS_SINGLE">Kelas Online — Per Kelas</option>
-              <option value="CLASS_PACKAGE">Kelas Online — Paket Hemat</option>
-              <option value="CUSTOM_REQUEST">
-                Request Topik / Mata Kuliah Khusus
-              </option>
-              <option value="TOEFL_PREDICTION">
-                TOEFL ITP Prediction Test Bersertifikat
-              </option>
+              {allowClasses && (
+                <>
+                  <option value="FREE_TRIAL">
+                    Kelas Percobaan Gratis (Rp 0)
+                  </option>
+                  <option value="CLASS_SINGLE">
+                    Kelas Online — Per Kelas
+                  </option>
+                  <option value="CLASS_PACKAGE">
+                    Kelas Online — Paket Hemat
+                  </option>
+                  <option value="CUSTOM_REQUEST">
+                    Request Topik / Mata Kuliah Khusus
+                  </option>
+                </>
+              )}
+              {allowToefl && (
+                <option value="TOEFL_PREDICTION">
+                  TOEFL ITP Prediction Test Bersertifikat
+                </option>
+              )}
             </select>
           </div>
 

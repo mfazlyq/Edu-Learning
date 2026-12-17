@@ -1,78 +1,67 @@
-# Laporan Audit, Hardening & Kesiapan Production EduCore
+# Laporan Audit, Security Remediation & Production Readiness EduCore
 
 - **Repository**: `mfazlyq/Edu-Learning`
 - **Branch Kerja**: `hardening/educore-production-readiness`
-- **Tanggal Audit**: 5 Desember 2026
-- **Status Umum**: **TIDAK SIAP DEPLOYMENT PRODUCTION LANGSUNG** — Seluruh lapisan kode aplikasi, database PostgreSQL + Prisma migrations, backup/restore drill, pengujian otomatis, dan CI/CD telah lulus verifikasi lokal, **namun** masih terdapat prasyarat infrastruktur VPS/production yang bersifat `NOT TESTED` / `DEFERRED` (TLS certificate live, `MOODLE_WS_TOKEN` live, rotasi kredensial historis commit `7491dda`, dan load testing kapasitas VPS target).
+- **Tanggal Audit Lanjutan**: 13 Desember 2026
+- **Kondisi Production Readiness**: **READY FOR LOCAL DEVELOPMENT (NOT READY FOR PRODUCTION)** — Seluruh perbaikan aplikasi Portal, migrasi PostgreSQL + constraint concurrency, keamanan API/TOEFL/cookie, konfigurasi HTTPS Compose, backup & restore drill lengkap, serta unit/integration testing telah lulus verifikasi lokal, **namun** masih terdapat prasyarat lingkungan live/VPS (`NOT TESTED` / `BLOCKED` / `DEFERRED`) sebelum layak menerima trafik production nyata.
 
 ---
 
-## 1. Ringkasan Perubahan Utama
+## 1. Ringkasan Eksekutif & Arsitektur Terbaru
 
-1. **Security Hardening & Penghapusan Hardcoded Credentials**:
-   - Menghapus fallback `AUTH_SECRET` dan password demo dari `portal/src/lib/auth.ts`, `portal/src/app/login/page.tsx`, `portal/prisma/seed.ts`, `README.md`, `infra/docker-compose.yml`, `infra/scripts/init-moodle.sh`, dan `infra/scripts/provision-tenant.sh`.
-   - Memaksa `AUTH_SECRET` minimal 32 karakter acak dan menolak nilai placeholder (termasuk mendeteksi hash SHA-256 placeholder lama).
-   - Menambahkan rate limiting anti-brute-force/spam (`portal/src/lib/rate-limit.ts`), validasi input & batas payload JSON (`portal/src/lib/validation.ts`), serta pencatatan `AuditLog`.
-2. **Privasi API & Perlindungan Data Pribadi**:
-   - Menambahkan `lookupToken` kriptografis 192-bit (disimpan sebagai hash SHA-256 `lookupTokenHash`) untuk akses `GET /api/enrollments` & `PATCH /api/enrollments/[id]`.
-   - Memblokir `?all=true` di `GET /api/courses` untuk non-admin dan menghapus `instructor.email` dari response publik (`toPublicCourseDto`).
-   - Menyamarkan email, telepon, dan nama pada DTO publik (`toPublicEnrollmentDto`, `toPublicToeflVerificationDto`) serta menyembunyikan `liveLink`/`lmsCourseUrl` sebelum status `VERIFIED`/`FREE`.
-   - Menegaskan disclaimer non-ETS pada endpoint dan tampilan `/toefl`.
-3. **Database PostgreSQL & Transaksi**:
-   - Memigrasikan schema Prisma portal dari SQLite ke **PostgreSQL** terpisah (`educore_portal` & `educore_portal_test`, terpisah dari `moodle_core`) dengan Prisma migration resmi (`portal/prisma/migrations/20261205000000_init_postgresql/`).
-   - Menyiapkan migrasi data non-destruktif (`portal/prisma/migrate-sqlite-to-pg.ts`) dan menjaga cadangan `dev.db` / `dev.db.bak`.
-   - Menerapkan kalkulasi harga server-side, pencegahan duplicate active enrollment (`409 Conflict`), serta transaksi atomik `prisma.$transaction` untuk pendaftaran, verifikasi pembayaran, dan pencatatan `CommissionLedger`.
-4. **Moodle Infrastructure, HTTPS, Backup & Restore**:
-   - Memperbaiki `infra/docker-compose.yml` (mewajibkan env vars via `infra/.env`, binding PostgreSQL ke `127.0.0.1`, healthcheck).
-   - Menambahkan `infra/nginx.prod.conf` (TLS 1.2/1.3, HSTS, redirect HTTP → HTTPS) dan memblokir akses publik ke `/vendor/`, `composer.*`, `config.php`, dan `/dataroot/`.
-   - Mengubah `infra/scripts/apply-moodle-ui.php` agar memakai `PORTAL_URL` dari environment variable (bukan `localhost:3000`).
-   - Memperbaiki `infra/scripts/backup-daily.sh` (maintenance mode sementara, dump Moodle DB + Portal DB, arsip Docker named volume `infra_moodle_data`, checksum `SHA256SUMS`, permission `600`, retensi).
-   - Mengimplementasikan pemulihan nyata pada `infra/scripts/test-restore.sh` (cek SHA-256, restore SQL nyata ke DB sementara, cek tabel/baris, ekstraksi Moodledata sementara, cleanup).
-5. **Multi-Tenant & Integrasi Portal–Moodle**:
-   - Memperketat `infra/scripts/provision-tenant.sh` dengan validasi regex slug/domain, arsitektur Compose project terpisah per tenant, `chmod 600` `.env`, dan rollback otomatis — tetap berstatus **Prototype** hingga diuji dengan DNS & sertifikat TLS live.
-   - Membangun fondasi integrasi Moodle REST Web Services (`portal/src/lib/moodle.ts`, `MoodleSyncLog`, `/api/admin/moodle-sync`, `/api/health`).
-6. **Git Hygiene, Testing & CI/CD**:
-   - Memperbarui `.gitignore` dan `.gitattributes` (`*.sh` `LF`).
-   - Menambahkan 8 unit test (`portal/tests/security.test.ts`) dan 9 integration test HTTP + PostgreSQL (`portal/tests/api-integration.test.ts`).
-   - Menambahkan GitHub Actions workflows (`.github/workflows/portal-ci.yml`, `.github/workflows/infra-ci.yml`).
+Pada tahap lanjutan ini, sistem diperkuat tanpa membangun ulang aplikasi maupun menghapus fitur bisnis dan UI/UX yang telah berjalan:
+1. **Credential & Seed Remediation**:
+   - `portal/prisma/seed.ts` kini menolak dijalankan pada `NODE_ENV=production` tanpa bypass, mewajibkan `ENABLE_DEV_SEED=true`, mewajibkan `SEED_ADMIN_PASSWORD` dan `SEED_DEMO_PASSWORD` (>= 12 karakter) tanpa fallback password acak, memakai email sintetis `.example`, dan tidak menimpa password existing.
+   - Menghapus fallback/referensi `@educore.local` serta `http://localhost:8080` yang tidak semestinya di konfigurasi dan `apply-moodle-ui.php` (sekaligus memperbaiki bug nowdoc sehingga `{$safePortalUrl}` terinterpolasi benar).
+   - Menambahkan [docs/CREDENTIAL-ROTATION-RUNBOOK.md](./CREDENTIAL-ROTATION-RUNBOOK.md) untuk rotasi kredensial historis commit `7491dda`.
+2. **Session, Proxy & Rate Limiting**:
+   - `portal/src/lib/auth.ts` memvalidasi lengkap `iat`, `exp`, `role`, `userId`, `email`, serta hanya mengenakan cookie prefix `__Host-` ketika request benar-benar `Secure`, `Path=/`, tanpa `Domain`, dan melalui HTTPS.
+   - `portal/src/lib/rate-limit.ts` menambahkan abstraksi `RateLimitBackend` dengan implementasi `RedisRateLimitBackend` (jika `REDIS_URL` diset) dan `InMemoryRateLimitBackend` sebagai fallback single-instance/development dengan pembersihan bucket kedaluwarsa, menghash identifier sensitif pada key, dan menegakkan `TRUST_PROXY` + `TRUSTED_PROXY_IPS` (right-to-left parsing) agar `X-Forwarded-For` palsu tidak bisa melewati pembatasan request.
+3. **API Privacy, Validasi Ketat & Concurrency Integrity**:
+   - **TOEFL (`/api/toefl`, `/toefl`)**: Menggunakan `certificateCode` 128-bit (`TOEFL-SIM-YYYY-<32hex>`) + `verificationToken` 192-bit terpisah (disimpan hashed SHA-256 pada `verificationHash`), mendukung opsional masa berlaku `verificationExpiresAt` (`410 Gone` saat kedaluwarsa), pembatasan anti-brute-force per IP & per kode, pesan `404` seragam anti-enumeration, serta kompatibilitas sertifikat pendek lama via verifikasi email (`?email=`).
+   - **Validasi API & RBAC**: Menambahkan helper terpusat pada `portal/src/lib/validation.ts` (`assertAllowedKeys`, `parseStrictBoolean`, `parseIntInRange`, `parseEnum`, `parseOptionalHttpUrl`) ke endpoint enrollments, courses, lms, dan admin, mencegah manipulasi harga/field terlarang, serta memastikan instruktur hanya bisa mengubah jadwal/tautan kelas miliknya sendiri.
+   - **Concurrency Enrollment & Komisi**: Menambahkan migrasi PostgreSQL `20261205120000_hardening_constraints` dengan partial unique index `"Enrollment_active_unique_idx"` (termasuk layanan `courseId IS NULL` via `COALESCE`), menangani pelanggaran unique constraint sebagai HTTP `409`, serta menggunakan `commissionLedger.upsert` yang atomik dan idempotent.
+4. **Pemisahan Role PostgreSQL, HTTPS Compose, Backup/Restore & CI**:
+   - Memisahkan role `POSTGRES_SUPERUSER` vs role aplikasi non-superuser (`moodle_app`, `educore_portal_user`, `educore_portal_test_user`) dengan skrip `bootstrap-postgres-roles.sh` (idempotent) dan `migrate-postgres-roles.sh` (non-destruktif untuk volume existing).
+   - Menambahkan `infra/docker-compose.prod.yml` untuk mode production HTTPS (`nginx.prod.conf` port `80`/`443` + penutupan port host `5432`).
+   - Memperketat `backup-daily.sh` dan `test-restore.sh` agar gagal jika komponen wajib hilang, menghasilkan `manifest.json` + checksum `SHA256SUMS` untuk seluruh arsip & `config-nonsecret`, memulihkan nyata ke database sementara, dan memverifikasinya lewat `test-backup-failure.sh`.
+   - Menambahkan workflow repository-wide `.github/workflows/security-scan.yml` (Gitleaks tanpa filter path), serta memperluas `portal-ci.yml` dan `infra-ci.yml`.
 
 ---
 
-## 2. Matriks Verifikasi & Status Kesiapan
+## 2. Matriks Status Verifikasi Aktual
 
-| Area | Pemeriksaan | Status | Bukti / Catatan Observasi |
+| Area | Pemeriksaan | Status | Hasil Observasi Nyata |
 |---|---|---|---|
-| **Application** | TypeScript (`npm run typecheck`) | **PASS** | `tsc --noEmit` keluar kode `0` setelah edit terakhir |
-| **Application** | ESLint (`npm run lint`) | **PASS** | `No ESLint warnings or errors` setelah edit terakhir |
-| **Application** | Production Build (`npm run build`) | **PASS** | 15/15 route App Router & API terkompilasi |
-| **Testing** | Unit Tests (`tests/security.test.ts`) | **PASS** | 8/8 lulus (auth, rate limit, validation, DTO privacy, non-ETS) |
-| **Testing** | Integration Tests (`tests/api-integration.test.ts`) | **PASS** | 9/9 lulus terhadap PostgreSQL `educore_portal_test` |
-| **Database** | Prisma PostgreSQL Migration & Data Migration | **PASS** | `prisma migrate deploy` sukses; `migrate-sqlite-to-pg.ts` menyalin Users=6, Courses=7, Enrollments=3, Leads=2, TOEFL=1 |
-| **Moodle Infra** | `docker compose config -q` & `nginx -t` | **PASS** | Validasi sintaks compose & Nginx development (`nginx.conf`) sukses |
-| **Moodle Infra** | `bash -n` & `php -l` pada skrip | **PASS** | Seluruh 4 skrip `.sh` dan `apply-moodle-ui.php` bebas syntax error |
-| **Backup/Restore** | `backup-daily.sh` & `test-restore.sh` nyata | **PASS** | Backup DB Moodle + Portal + volume `infra_moodle_data` + SHA-256 valid; restore uji memverifikasi `tables=499`, `mdl_user=3`, `mdl_course=8`, `User=6`, `Course=7`, dan 48 item Moodledata |
-| **Security** | Secret Scan File Terlacak (terbaru) | **PASS** | Pemindaian pola password/secret lama di seluruh file source aktif mengembalikan 0 temuan |
-| **Security** | Kredensial Historis Commit `7491dda` (`main`) | **ACTION REQUIRED** | Pernah ter-commit di `main`; wajib rotasi seluruh kredensial/secret sebelum deployment |
-| **HTTPS Production** | `infra/nginx.prod.conf` dengan TLS Live | **NOT TESTED** | Konfigurasi tersedia, namun belum diuji terhadap domain & sertifikat Let's Encrypt live |
-| **Moodle Integration** | REST WS Sync dengan Token Live (`MOODLE_WS_TOKEN`) | **NOT TESTED** | Alur `PENDING_CONFIG` teruji di integration test; panggilan REST WS ke server Moodle live menunggu konfigurasi token WS |
-| **Moodle Integration** | Single Sign-On (SSO) | **DEFERRED** | Evaluasi didokumentasikan (`auth_oauth2` / `auth_userkey`); belum diaktifkan |
-| **Multi-Tenant** | `provision-tenant.sh` generate & validasi Compose | **PASS (Prototype)** | Pembuatan & penghapusan tenant uji `smatest01` + `docker compose config -q` lulus; provisioning domain/TLS di VPS production **NOT TESTED** |
-| **Performance** | Load Test Kapasitas VPS Production (`load-test.mjs`) | **NOT TESTED** | Belum dijalankan terhadap server VPS target |
+| **Portal App** | TypeScript (`npm run typecheck`) | **PASS** | `tsc --noEmit` keluar kode `0` setelah perubahan akhir |
+| **Portal App** | ESLint (`npm run lint`) | **PASS** | `No ESLint warnings or errors` |
+| **Portal App** | Unit Tests (`npm test`) | **PASS** | `10/10` test pada `3` suite lulus (`security.test.ts`: auth, `__Host-` cookie, rate limit + Redis mock, IP spoofing, validasi ketat, DTO privacy, non-ETS) |
+| **Portal App** | Integration Tests (`npm run test:integration`) | **PASS** | `8/8` test lulus terhadap PostgreSQL `educore_portal_test` (role non-superuser `rolsuper=false`, concurrent duplicate `201/409`, atomic commission, RBAC admin/instructor/student, TOEFL 128-bit/token/expiry/legacy/429, login X-Forwarded-For spoofing -> `429`) |
+| **Portal App** | Production Build (`npm run build`) | **PASS** | `next build` sukses mengompilasi 15 route App Router & API |
+| **Portal Seed** | Penolakan Production & Missing Env | **PASS** | Teruji langsung: `NODE_ENV=production` dan `SEED_ADMIN_PASSWORD=""` keduanya gagal sesuai rancangan |
+| **Database** | Prisma Migrations (`migrate deploy`) | **PASS** | `20261205120000_hardening_constraints` sukses pada `educore_portal` & `educore_portal_test` tanpa menghapus data (`User=6`, `Course=7`, `Enrollment=3`, `ToeflAttempt=1`) |
+| **Database** | PostgreSQL Role Separation (`pgdata` existing) | **PARTIAL** | Role portal (`educore_portal_user`, `educore_portal_test_user`) terkonfirmasi `rolsuper=false`; pada `pgdata` lokal existing, `moodle_admin` masih `rolsuper=true` (skrip migrasi non-destruktif `migrate-postgres-roles.sh` siap dijalankan saat pemeliharaan DB) |
+| **Infra** | Shell Script Syntax (`bash -n`) & Line Ending | **PASS** | Seluruh `7` skrip `.sh` di `infra/scripts/` valid tanpa CRLF |
+| **Infra** | Docker Compose (`dev`, `prod`, `proxy`) | **PASS** | `docker compose ... config -q` sukses untuk seluruh konfigurasi |
+| **Infra** | Nginx Config (`nginx -t` Dev & Prod HTTPS) | **PASS** | `nginx -t` sukses pada `nginx.conf` maupun `nginx.prod.conf` (dengan sertifikat TLS self-signed fixture) |
+| **Infra** | PHP Syntax (`php -l apply-moodle-ui.php`) | **PASS** | `No syntax errors detected` di container PHP 8.4 (`lms-php84-fpm`) |
+| **Infra** | `docker build --check -f infra/Dockerfile.php` | **BLOCKED (Lokal)** | Gagal lokal karena jaringan Docker host mengalami `x509: certificate signed by unknown authority` ke `auth.docker.io`; divalidasi di CI GitHub Actions |
+| **Backup/Restore** | `backup-daily.sh` + `test-restore.sh` + `test-backup-failure.sh` | **PASS** | Negative test gagal sesuai ekspektasi (`exit=1`); backup & restore drill nyata memverifikasi `SHA256SUMS` (11 file), `moodle_db` (`tables=499`, `mdl_user=3`, `mdl_course=8`), `portal_db` (`tables=13`, `User=6`, `Course=7`), dan `moodledata.tar.gz` (`39` item), lalu membersihkan DB/folder uji |
+| **Runtime Lokal** | Portal (`localhost:3000`) & Moodle (`localhost:8080`) | **PASS** | `/api/health` HTTP `200` (`database: "connected"`), Moodle HTTP `200`, container `lms-nginx`, `lms-php84-fpm`, `lms-cron`, `lms-postgres-17` aktif |
+| **Security Audit** | Dependency Audit (`npm audit`) | **PARTIAL** | Ditemukan `6` advisory (`deepmerge-ts` & `effect` pada dev CLI `@prisma/config`; `postcss` pada `next@15.5.29` build CSS). `npm audit fix` non-breaking tidak menaikkan versi karena batas major Prisma 6 / Next 15 (`postcss` hanya perbaikan breaking di `next@16.5.0`, berisiko rendah karena hanya memproses CSS build tepercaya) |
+| **Redis** | Rate Limit Terdistribusi Live (`REDIS_URL`) | **NOT TESTED** | Abstraksi & mock test lulus; belum dijalankan terhadap server Redis live |
+| **Moodle Sync** | REST WS Live (`MOODLE_WS_TOKEN`) & Progress | **NOT TESTED** | Alur `PENDING_CONFIG` & concurrency lock tersedia; panggilan live ke server Moodle menunggu penerbitan `MOODLE_WS_TOKEN` |
+| **Moodle SSO** | Single Sign-On (`auth_oauth2` / `auth_userkey`) | **DEFERRED** | Evaluasi terdokumentasi di `docs/INTEGRATION-MOODLE.md`; belum diimplementasikan |
+| **Multi-Tenant** | Isolasi 2 Tenant Live & Proxy TLS Routing | **PARTIAL (Prototype)** | Pembuatan `smatest02`, validasi compose (`tenant_internal` + `educore_proxy_net`), proxy vhost, dan penghapusan bersih lulus; uji jaringan/DB/routing live 2 tenant sekaligus belum dijalankan (`NOT TESTED`) |
+| **Production Live** | TLS Let's Encrypt Domain Nyata & `load-test.mjs` VPS | **NOT TESTED** | Memerlukan VPS, DNS domain publik, dan sertifikat ACME live |
+| **Kredensial Lama** | Rotasi Kredensial Historis Commit `7491dda` | **BLOCKED (Manual)** | Harus dilakukan operator sebelum rilis sesuai `docs/CREDENTIAL-ROTATION-RUNBOOK.md` |
 
 ---
 
-## 3. Daftar File yang Diubah / Ditambahkan
-- **Root & CI**: `.gitignore`, `.gitattributes`, `README.md`, `.github/workflows/portal-ci.yml`, `.github/workflows/infra-ci.yml`
-- **Docs**: `docs/PRIVACY-AND-DATA-RETENTION.md`, `docs/INTEGRATION-MOODLE.md`, `docs/BACKUP-RESTORE-RUNBOOK.md`, `docs/PRODUCTION-READINESS-REPORT.md`, `infra/docs/ADMIN-GUIDE.md`, `infra/docs/ROADMAP.md`
-- **Portal DB & Tests**: `portal/prisma/schema.prisma`, `portal/prisma/migrations/migration_lock.toml`, `portal/prisma/migrations/20261205000000_init_postgresql/migration.sql`, `portal/prisma/seed.ts`, `portal/prisma/migrate-sqlite-to-pg.ts`, `portal/.env.example`, `portal/.eslintrc.json`, `portal/package.json`, `portal/package-lock.json`, `portal/tests/security.test.ts`, `portal/tests/api-integration.test.ts`
-- **Portal App & Lib**: `portal/src/lib/{auth.ts,rate-limit.ts,validation.ts,dto.ts,moodle.ts}`, `portal/src/app/api/{health/route.ts,auth/login/route.ts,auth/logout/route.ts,courses/route.ts,courses/[id]/route.ts,enrollments/route.ts,enrollments/[id]/route.ts,lms/route.ts,lms/[id]/route.ts,toefl/route.ts,admin/overview/route.ts,admin/settings/route.ts,admin/content/route.ts,admin/roadmap/route.ts,admin/commissions/route.ts,admin/moodle-sync/route.ts}`, `portal/src/app/{login/page.tsx,cek-pendaftaran/page.tsx,toefl/page.tsx,daftar/page.tsx,layout.tsx,lms/page.tsx}`, `portal/src/components/{RegistrationFormClient.tsx,AdminDashboardClient.tsx}`
-- **Infra**: `infra/.env.example`, `infra/docker-compose.yml`, `infra/nginx.conf`, `infra/nginx.prod.conf`, `infra/scripts/{init-moodle.sh,apply-moodle-ui.php,backup-daily.sh,test-restore.sh,provision-tenant.sh}`
+## 3. Checklist Sebelum Deployment Production
 
----
-
-## 4. Risiko Tersisa & Rekomendasi Wajib Sebelum Go-Live
-1. **Rotasi Kredensial (KRITIS)**: Ganti seluruh password DB (`moodle_core`, `educore_portal`), password admin Moodle/Portal, dan `AUTH_SECRET` sebelum deployment production karena nilai awal pernah tercatat di riwayat commit `7491dda` pada `main`.
-2. **Rate Limiter Terdistribusi**: `portal/src/lib/rate-limit.ts` berbasis memori proses tunggal. Jika menjalankan >1 replica Next.js di production, pindahkan penyimpanan bucket ke Redis atau WAF/reverse proxy.
-3. **Sertifikat TLS & Domain Nyata**: Pasang sertifikat Let's Encrypt dan uji `infra/nginx.prod.conf` pada domain production sebenarnya.
-4. **Aktifkan Moodle Web Services & Uji End-to-End**: Terbitkan `MOODLE_WS_TOKEN` dengan hak akses minimum dan uji sinkronisasi akun + enrolment + progress terhadap container Moodle live.
-5. **Uji Beban & Monitoring**: Jalankan `infra/scripts/load-test.mjs` atau k6 pada VPS target, aktifkan off-site backup `rclone`, serta pasang pemantauan uptime/alerting.
+1. **Rotasi Kredensial Penuh**: Eksekusi semua langkah pada [docs/CREDENTIAL-ROTATION-RUNBOOK.md](./CREDENTIAL-ROTATION-RUNBOOK.md) untuk database, admin, `AUTH_SECRET`, dan token Moodle; pertimbangkan pembersihan riwayat Git secara terpisah dengan persetujuan pemilik repository.
+2. **Migrasi Role Moodle Non-Superuser**: Jalankan `bash infra/scripts/migrate-postgres-roles.sh` pada PostgreSQL target agar Moodle tidak memakai role superuser, dan pastikan `portal/.env` serta `infra/.env` menggunakan role masing-masing.
+3. **Aktifkan Production HTTPS & Redis**: Jalankan `docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml up -d` dengan sertifikat TLS Let's Encrypt valid, isi `REDIS_URL`, `TRUST_PROXY="true"`, dan `TRUSTED_PROXY_IPS` pada server Portal.
+4. **Aktifkan Moodle Web Services & Uji End-to-End**: Isi `MOODLE_BASE_URL`, `MOODLE_WS_TOKEN`, dan `MOODLE_STUDENT_ROLE_ID` terverifikasi, lalu uji sinkronisasi akun, enrolment, dan progress terhadap container Moodle live.
+5. **Uji Beban & Off-Site Backup**: Jalankan `node infra/scripts/load-test.mjs` pada VPS target, aktifkan `OFFSITE_REMOTE` terenkripsi (`rclone`), dan jadwalkan `backup-daily.sh` + `test-restore.sh` bulanan.

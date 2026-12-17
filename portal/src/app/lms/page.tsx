@@ -1,6 +1,11 @@
 import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { resolveFeatureFlags } from "@/lib/features";
 import { formatRupiah } from "@/lib/constants";
 import LmsLeadFormClient from "@/components/LmsLeadFormClient";
+import FeatureUnavailableView, {
+  AdminPreviewBanner,
+} from "@/components/FeatureUnavailableView";
 import {
   CheckCircle2,
   Database,
@@ -13,17 +18,37 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function LmsPage() {
-  const [packages, setting] = await Promise.all([
+  const [packages, setting, user] = await Promise.all([
     prisma.lmsPackage.findMany({
       where: { isActive: true },
       orderBy: { price: "asc" },
     }),
     prisma.siteSetting.findUnique({ where: { id: "default" } }),
+    getCurrentUser(),
   ]);
 
+  const businessName =
+    setting?.businessName || "PT. Digilearn Technology Indonesia";
   const whatsappNumber = setting?.whatsappNumber || "6280000000000";
+  const features = resolveFeatureFlags(setting);
+  const isAdmin = user?.role === "ADMIN";
+
+  if (!features.enableLmsServices && !isAdmin) {
+    return (
+      <FeatureUnavailableView
+        featureName="Instalasi & Sewa LMS Lembaga"
+        businessName={businessName}
+        whatsappNumber={whatsappNumber}
+        enableToefl={features.enableToefl}
+      />
+    );
+  }
 
   return (
+    <>
+      {!features.enableLmsServices && isAdmin && (
+        <AdminPreviewBanner featureLabel="Layanan LMS Lembaga (/lms)" />
+      )}
     <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
       {/* Header */}
       <div className="max-w-3xl">
@@ -165,5 +190,6 @@ export default async function LmsPage() {
         />
       </div>
     </div>
+    </>
   );
 }

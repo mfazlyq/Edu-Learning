@@ -1,65 +1,199 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { hashLookupToken } from "@/lib/auth";
+import {
+  decryptAdminToken,
+  encryptAdminToken,
+  generateLookupToken,
+  getCurrentUser,
+  hashLookupToken,
+  verifyLookupToken,
+} from "@/lib/auth";
 import { toPublicToeflVerificationDto } from "@/lib/dto";
 import {
-  TOEFL_SIMULATION_QUESTIONS,
   computeToeflSectionScore,
   computeToeflTotalScore,
 } from "@/lib/constants";
 import {
-  checkRateLimit,
+  getAllExamPacks,
+  getExamPackById,
+  listPublicExamPacks,
+  toPublicExamQuestions,
+} from "@/lib/toefl-exams";
+import {
+  checkRateLimitAsync,
   getClientIp,
+  hashRateLimitKeyPart,
   rateLimitExceededResponse,
 } from "@/lib/rate-limit";
-import { cleanText, isValidEmail, parseJsonObject } from "@/lib/validation";
+import {
+  assertAllowedKeys,
+  cleanText,
+  isValidEmail,
+  parseJsonObject,
+} from "@/lib/validation";
+
+const ALLOWED_TOEFL_POST_KEYS = new Set([
+  "packId",
+  "participantName",
+  "participantEmail",
+  "enrollmentCode",
+  "accessToken",
+  "answers",
+]);
+
+const NEW_CERT_CODE_REGEX = /^TOEFL-SIM-\d{4}-[0-9A-F]{32}$/;
+
+function timingSafeEmailEquals(a: string, b: string): boolean {
+  const ha = crypto
+    .createHash("sha256")
+    .update(a.trim().toLowerCase())
+    .digest();
+  const hb = crypto
+    .createHash("sha256")
+    .update(b.trim().toLowerCase())
+    .digest();
+  return crypto.timingSafeEqual(ha, hb);
+}
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const code = searchParams.get("code")?.trim().toUpperCase();
+  const token = searchParams.get("token")?.trim() || "";
+  const legacyEmail = searchParams.get("email")?.trim().toLowerCase() || "";
 
   if (code) {
     const ip = getClientIp(req);
-    const limit = checkRateLimit(`toefl-lookup:${ip}`, 30, 15 * 60 * 1000);
-    if (!limit.allowed) {
-      return rateLimitExceededResponse(limit.retryAfterSeconds);
+    const ipLimit = await checkRateLimitAsync(
+      `toefl-lookup:${ip}`,
+      30,
+      15 * 60 * 1000
+    );
+    if (!ipLimit.allowed) {
+      return rateLimitExceededResponse(ipLimit.retryAfterSeconds);
     }
 
-    const attempt = await prisma.toeflAttempt.findUnique({
-      where: { certificateCode: code },
-    });
+    const codeLimit = await checkRateLimitAsync(
+      `toefl-code:${hashRateLimitKeyPart(code)}`,
+      15,
+      15 * 60 * 1000
+    );
+    if (!codeLimit.allowed) {
+      return rateLimitExceededResponse(codeLimit.retryAfterSeconds);
+    }
+
+    const [attempt, user] = await Promise.all([
+      prisma.toeflAttempt.findUnique({
+        where: { certificateCode: code },
+      }),
+      getCurrentUser(),
+    ]);
+
     if (!attempt) {
       return NextResponse.json(
-        { error: "Sertifikat simulasi tidak ditemukan." },
+        {
+          error:
+            "Sertifikat simulasi tidak ditemukan atau token verifikasi tidak valid.",
+        },
         { status: 404 }
       );
     }
+
+    const isAdmin = user?.role === "ADMIN";
+    const tokenMatches = verifyLookupToken(token, attempt.verificationHash);
+    const isLegacyCode =
+      !NEW_CERT_CODE_REGEX.test(attempt.certificateCode) ||
+      !attempt.verificationHash;
+    const legacyEmailMatches =
+      isLegacyCode &&
+      Boolean(legacyEmail) &&
+      timingSafeEmailEquals(legacyEmail, attempt.participantEmail);
+
+    if (!isAdmin && !tokenMatches && !legacyEmailMatches) {
+      return NextResponse.json(
+        {
+          error:
+            "Sertifikat simulasi tidak ditemukan atau token verifikasi tidak valid.",
+        },
+        { status: 404 }
+      );
+    }
+
+    if (
+      !isAdmin &&
+      attempt.verificationExpiresAt &&
+      attempt.verificationExpiresAt.getTime() <= Date.now()
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Token verifikasi sertifikat simulasi telah kedaluwarsa. Hubungi admin untuk verifikasi ulang.",
+        },
+        { status: 410 }
+      );
+    }
+
     return NextResponse.json({
       attempt: toPublicToeflVerificationDto(attempt),
     });
   }
 
+  const packs = listPublicExamPacks();
+  const requestedPackId = searchParams.get("pack")?.trim();
+  const defaultPack = getAllExamPacks()[0];
+  const selectedPack = requestedPackId
+    ? getExamPackById(requestedPackId)
+    : defaultPack || null;
+
+  if (!selectedPack) {
+    return NextResponse.json(
+      { error: "Paket ujian tidak ditemukan." },
+      { status: 404 }
+    );
+  }
+
+  const setting = await prisma.siteSetting.findUnique({
+    where: { id: "default" },
+  });
+
   return NextResponse.json({
-    questions: TOEFL_SIMULATION_QUESTIONS.map((q) => ({
-      id: q.id,
-      section: q.section,
-      context: q.context,
-      prompt: q.prompt,
-      options: q.options,
-    })),
+    packs,
+    activePack: {
+      id: selectedPack.id,
+      label: selectedPack.label,
+      title: selectedPack.title,
+      description: selectedPack.description,
+      durationMinutes: selectedPack.durationMinutes,
+      questionCount: selectedPack.questions.length,
+      sectionCounts: selectedPack.sectionCounts,
+    },
+    questions: toPublicExamQuestions(selectedPack),
+    paymentInfo: setting
+      ? {
+          bankName: setting.bankName,
+          bankAccountNumber: setting.bankAccountNumber,
+          bankAccountName: setting.bankAccountName,
+          qrisLabel: setting.qrisLabel,
+          qrisPayload: setting.qrisPayload,
+          whatsappNumber: setting.whatsappNumber,
+        }
+      : null,
   });
 }
 
 export async function POST(req: Request) {
   try {
     const ip = getClientIp(req);
-    const limit = checkRateLimit(`toefl-submit:${ip}`, 10, 15 * 60 * 1000);
+    const limit = await checkRateLimitAsync(
+      `toefl-submit:${ip}`,
+      10,
+      15 * 60 * 1000
+    );
     if (!limit.allowed) {
       return rateLimitExceededResponse(limit.retryAfterSeconds);
     }
 
-    const bodyRes = await parseJsonObject(req, 16_384);
+    const bodyRes = await parseJsonObject(req, 65_536);
     if (!bodyRes.ok) {
       return NextResponse.json(
         { error: bodyRes.error },
@@ -68,24 +202,55 @@ export async function POST(req: Request) {
     }
     const body = bodyRes.data;
 
-    const participantName = cleanText(body.participantName, 120);
-    const participantEmailRaw = cleanText(body.participantEmail, 160);
+    const keyCheck = assertAllowedKeys(body, ALLOWED_TOEFL_POST_KEYS);
+    if (!keyCheck.ok) {
+      return NextResponse.json({ error: keyCheck.error }, { status: 400 });
+    }
+
+    const requestedPackId =
+      typeof body.packId === "string" && body.packId.trim()
+        ? cleanText(body.packId, 40)
+        : "quick-sim";
+    const examPack = getExamPackById(requestedPackId);
+    if (!examPack) {
+      return NextResponse.json(
+        { error: "Paket ujian TOEFL yang dipilih tidak valid." },
+        { status: 400 }
+      );
+    }
+
+    const participantNameInput = cleanText(body.participantName, 120) || "";
+    const participantEmailRaw = cleanText(body.participantEmail, 160) || "";
     const enrollmentCode =
       typeof body.enrollmentCode === "string" && body.enrollmentCode.trim()
         ? cleanText(body.enrollmentCode.toUpperCase(), 40)
         : null;
+    const accessToken =
+      typeof body.accessToken === "string" ? body.accessToken.trim() : "";
 
-    if (
-      !participantName ||
-      !participantEmailRaw ||
-      !isValidEmail(participantEmailRaw.toLowerCase())
-    ) {
+    const isPreviewOnly = examPack.id === "quick-sim";
+
+    if (isPreviewOnly) {
+      if (
+        !participantNameInput ||
+        !participantEmailRaw ||
+        !isValidEmail(participantEmailRaw.toLowerCase())
+      ) {
+        return NextResponse.json(
+          { error: "Nama lengkap dan email valid peserta wajib diisi." },
+          { status: 400 }
+        );
+      }
+    } else if (!enrollmentCode) {
       return NextResponse.json(
-        { error: "Nama lengkap dan email valid peserta wajib diisi." },
+        {
+          error:
+            "Paket Final Test wajib menggunakan Kode Pendaftaran yang sudah disetujui Admin.",
+        },
         { status: 400 }
       );
     }
-    const participantEmail = participantEmailRaw.toLowerCase();
+    const participantEmailInput = participantEmailRaw.toLowerCase();
 
     const rawAnswers = body.answers;
     if (
@@ -100,13 +265,13 @@ export async function POST(req: Request) {
     }
     const answers = rawAnswers as Record<string, unknown>;
 
-    const listeningQs = TOEFL_SIMULATION_QUESTIONS.filter(
+    const listeningQs = examPack.questions.filter(
       (q) => q.section === "LISTENING"
     );
-    const structureQs = TOEFL_SIMULATION_QUESTIONS.filter(
+    const structureQs = examPack.questions.filter(
       (q) => q.section === "STRUCTURE"
     );
-    const readingQs = TOEFL_SIMULATION_QUESTIONS.filter(
+    const readingQs = examPack.questions.filter(
       (q) => q.section === "READING"
     );
 
@@ -122,15 +287,18 @@ export async function POST(req: Request) {
 
     const listeningScore = computeToeflSectionScore(
       listeningCorrect,
-      listeningQs.length
+      listeningQs.length,
+      "LISTENING"
     );
     const structureScore = computeToeflSectionScore(
       structureCorrect,
-      structureQs.length
+      structureQs.length,
+      "STRUCTURE"
     );
     const readingScore = computeToeflSectionScore(
       readingCorrect,
-      readingQs.length
+      readingQs.length,
+      "READING"
     );
     const totalScore = computeToeflTotalScore(
       listeningScore,
@@ -138,49 +306,252 @@ export async function POST(req: Request) {
       readingScore
     );
 
-    const randomHex = crypto.randomBytes(4).toString("hex").toUpperCase();
-    const certificateCode = `TOEFL-SIM-${new Date().getFullYear()}-${randomHex}`;
-    const verificationHash = hashLookupToken(crypto.randomBytes(24).toString("hex"));
+    // Entropi minimal 128-bit untuk certificateCode + 192-bit token verifikasi terpisah (hanya hash yang disimpan)
+    const randomHex128 = crypto.randomBytes(16).toString("hex").toUpperCase();
+    const certificateCode = `TOEFL-SIM-${new Date().getFullYear()}-${randomHex128}`;
+    const verificationToken = generateLookupToken();
+    const verificationHash = hashLookupToken(verificationToken);
+    const verificationTokenEnc = encryptAdminToken(verificationToken);
 
-    const attempt = await prisma.toeflAttempt.create({
-      data: {
-        certificateCode,
-        verificationHash,
-        participantName,
-        participantEmail,
-        enrollmentCode,
-        listeningCorrect,
-        structureCorrect,
-        readingCorrect,
-        listeningScore,
-        structureScore,
-        readingScore,
-        totalScore,
-      },
+    const ttlDaysRaw = Number(process.env.TOEFL_TOKEN_TTL_DAYS || 0);
+    const verificationExpiresAt =
+      Number.isInteger(ttlDaysRaw) && ttlDaysRaw > 0
+        ? new Date(Date.now() + ttlDaysRaw * 86_400_000)
+        : null;
+
+    if (isPreviewOnly) {
+      const attempt = await prisma.toeflAttempt.create({
+        data: {
+          certificateCode,
+          verificationHash,
+          verificationTokenEnc,
+          verificationExpiresAt,
+          participantName: participantNameInput,
+          participantEmail: participantEmailInput,
+          enrollmentCode,
+          packId: examPack.id,
+          isPreviewOnly: true,
+          attemptNumber: 1,
+          listeningCorrect,
+          structureCorrect,
+          readingCorrect,
+          listeningScore,
+          structureScore,
+          readingScore,
+          totalScore,
+        },
+      });
+
+      return NextResponse.json(
+        {
+          attempt: {
+            ...toPublicToeflVerificationDto(attempt),
+            participantName: attempt.participantName,
+            listeningCorrect: attempt.listeningCorrect,
+            structureCorrect: attempt.structureCorrect,
+            readingCorrect: attempt.readingCorrect,
+          },
+          verificationToken,
+          packSummary: {
+            packId: examPack.id,
+            packTitle: examPack.title,
+            totalQuestions: examPack.questions.length,
+            listeningTotal: listeningQs.length,
+            structureTotal: structureQs.length,
+            readingTotal: readingQs.length,
+          },
+        },
+        { status: 201 }
+      );
+    }
+
+    // Final Test (140 soal): wajib Approval Admin + kuota maksimal 2x dengan paket soal yang sama + ambil nilai tertinggi
+    const currentUser = await getCurrentUser();
+    const outcome = await prisma.$transaction(async (tx) => {
+      // Kunci baris Enrollment agar submit paralel tidak melewati kuota 2x
+      await tx.$queryRawUnsafe(
+        'SELECT id FROM "Enrollment" WHERE "registrationCode" = $1 FOR UPDATE',
+        enrollmentCode
+      );
+
+      const enrollment = await tx.enrollment.findUnique({
+        where: { registrationCode: enrollmentCode! },
+      });
+
+      const isAdmin = currentUser?.role === "ADMIN";
+      const isOwnerByEmail =
+        Boolean(currentUser) &&
+        Boolean(enrollment) &&
+        currentUser!.email.toLowerCase() ===
+          enrollment!.applicantEmail.toLowerCase();
+
+      if (
+        !enrollment ||
+        (!isAdmin &&
+          !isOwnerByEmail &&
+          !verifyLookupToken(accessToken, enrollment.lookupTokenHash))
+      ) {
+        return {
+          errorStatus: 403,
+          error:
+            "Kode pendaftaran atau token akses tidak valid untuk mengerjakan Final Test.",
+        };
+      }
+
+      if (enrollment.serviceType !== "TOEFL_PREDICTION") {
+        return {
+          errorStatus: 400,
+          error: "Kode pendaftaran ini bukan untuk layanan TOEFL Prediction.",
+        };
+      }
+
+      if (enrollment.paymentStatus !== "VERIFIED") {
+        return {
+          errorStatus: 403,
+          error:
+            "Pendaftaran Anda belum disetujui Admin. Silakan selesaikan pembayaran dan konfirmasi ke WhatsApp Admin.",
+        };
+      }
+
+      const prevAttempts = await tx.toeflAttempt.findMany({
+        where: {
+          enrollmentCode: enrollment.registrationCode,
+          isPreviewOnly: false,
+        },
+        orderBy: [{ attemptNumber: "asc" }, { completedAt: "asc" }],
+      });
+
+      if (prevAttempts.length >= enrollment.toeflMaxAttempts) {
+        return {
+          errorStatus: 409,
+          error: `Kuota ${enrollment.toeflMaxAttempts}x kesempatan ujian untuk kode pendaftaran ini sudah terpakai habis.`,
+        };
+      }
+
+      const lockedPackId =
+        enrollment.assignedToeflPackId || prevAttempts[0]?.packId || null;
+      if (lockedPackId && lockedPackId !== examPack.id) {
+        return {
+          errorStatus: 400,
+          error: `Kesempatan ujian wajib memakai paket soal yang sama (${lockedPackId}).`,
+        };
+      }
+
+      if (!enrollment.assignedToeflPackId) {
+        await tx.enrollment.update({
+          where: { id: enrollment.id },
+          data: { assignedToeflPackId: examPack.id },
+        });
+      }
+
+      const attemptNumber = prevAttempts.length + 1;
+      const created = await tx.toeflAttempt.create({
+        data: {
+          certificateCode,
+          verificationHash,
+          verificationTokenEnc,
+          verificationExpiresAt,
+          participantName: enrollment.applicantName,
+          participantEmail: enrollment.applicantEmail,
+          enrollmentCode: enrollment.registrationCode,
+          packId: examPack.id,
+          isPreviewOnly: false,
+          attemptNumber,
+          listeningCorrect,
+          structureCorrect,
+          readingCorrect,
+          listeningScore,
+          structureScore,
+          readingScore,
+          totalScore,
+        },
+      });
+
+      const allAttempts = [...prevAttempts, created];
+      if (allAttempts.length >= enrollment.toeflMaxAttempts) {
+        await tx.enrollment.update({
+          where: { id: enrollment.id },
+          data: { toeflCompleted: true },
+        });
+      }
+
+      const sortedBest = [...allAttempts].sort((a, b) => {
+        if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
+        return b.completedAt.getTime() - a.completedAt.getTime();
+      });
+      const best = sortedBest[0];
+
+      // Pertahankan token verifikasi sertifikat terbaik yang sudah diterbitkan agar PDF lama tidak rusak
+      let bestVerificationToken = verificationToken;
+      if (best.id !== created.id) {
+        const preservedToken = decryptAdminToken(best.verificationTokenEnc);
+        if (preservedToken) {
+          bestVerificationToken = preservedToken;
+        } else {
+          bestVerificationToken = generateLookupToken();
+          await tx.toeflAttempt.update({
+            where: { id: best.id },
+            data: {
+              verificationHash: hashLookupToken(bestVerificationToken),
+              verificationTokenEnc: encryptAdminToken(bestVerificationToken),
+            },
+          });
+        }
+      }
+
+      return {
+        errorStatus: null,
+        created,
+        best,
+        bestVerificationToken,
+        attemptsUsed: allAttempts.length,
+        maxAttempts: enrollment.toeflMaxAttempts,
+        lockedPackId: examPack.id,
+      };
     });
 
-    const review = TOEFL_SIMULATION_QUESTIONS.map((q) => ({
-      id: q.id,
-      section: q.section,
-      prompt: q.prompt,
-      selectedIndex:
-        typeof answers[q.id] === "number" ? (answers[q.id] as number) : -1,
-      answerIndex: q.answerIndex,
-      isCorrect: answers[q.id] === q.answerIndex,
-      explanation: q.explanation,
-      correctOption: q.options[q.answerIndex],
-    }));
+    if (outcome.errorStatus) {
+      return NextResponse.json(
+        { error: outcome.error },
+        { status: outcome.errorStatus }
+      );
+    }
 
+    const { created, best, bestVerificationToken, attemptsUsed, maxAttempts, lockedPackId } =
+      outcome;
+
+    // Aturan ujian: jangan mengirimkan kunci jawaban maupun pembahasan jawaban benar ke browser
     return NextResponse.json(
       {
         attempt: {
-          ...toPublicToeflVerificationDto(attempt),
-          participantName: attempt.participantName,
-          listeningCorrect: attempt.listeningCorrect,
-          structureCorrect: attempt.structureCorrect,
-          readingCorrect: attempt.readingCorrect,
+          ...toPublicToeflVerificationDto(created!),
+          participantName: created!.participantName,
+          listeningCorrect: created!.listeningCorrect,
+          structureCorrect: created!.structureCorrect,
+          readingCorrect: created!.readingCorrect,
         },
-        review,
+        bestAttempt: {
+          ...toPublicToeflVerificationDto(best!),
+          participantName: best!.participantName,
+          listeningCorrect: best!.listeningCorrect,
+          structureCorrect: best!.structureCorrect,
+          readingCorrect: best!.readingCorrect,
+        },
+        verificationToken: bestVerificationToken,
+        attemptQuota: {
+          attemptsUsed,
+          maxAttempts,
+          attemptsRemaining: Math.max(0, maxAttempts! - attemptsUsed!),
+          lockedPackId,
+        },
+        packSummary: {
+          packId: examPack.id,
+          packTitle: examPack.title,
+          totalQuestions: examPack.questions.length,
+          listeningTotal: listeningQs.length,
+          structureTotal: structureQs.length,
+          readingTotal: readingQs.length,
+        },
       },
       { status: 201 }
     );

@@ -1,0 +1,55 @@
+services:
+  portal-postgres:
+    image: postgres:17-alpine
+    container_name: digilearn-portal-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${PORTAL_POSTGRES_SUPERUSER:-educore_pg_super}
+      POSTGRES_PASSWORD: ${PORTAL_POSTGRES_SUPERUSER_PASSWORD:?Wajib diisi di .env produksi}
+      POSTGRES_DB: ${PORTAL_DB_NAME:-educore_portal}
+    volumes:
+      - portal_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PORTAL_POSTGRES_SUPERUSER:-educore_pg_super} -d ${PORTAL_DB_NAME:-educore_portal}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - portal_internal
+
+  portal-app:
+    build:
+      context: ../portal
+      dockerfile: Dockerfile
+    container_name: digilearn-portal-web
+    restart: unless-stopped
+    depends_on:
+      portal-postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Wajib diisi role non-superuser PostgreSQL}
+      AUTH_SECRET: ${AUTH_SECRET:?Wajib diisi min 32 karakter acak}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      TRUST_PROXY: ${TRUST_PROXY:-true}
+      TRUSTED_PROXY_IPS: ${TRUSTED_PROXY_IPS:-127.0.0.1,::1}
+      NEXT_PUBLIC_APP_NAME: ${NEXT_PUBLIC_APP_NAME:-PT. Digilearn Technology Indonesia}
+      NEXT_PUBLIC_ENABLE_DEMO_LOGIN: "false"
+      REDIS_URL: ${REDIS_URL:-}
+      TOEFL_TOKEN_TTL_DAYS: ${TOEFL_TOKEN_TTL_DAYS:-0}
+    ports:
+      # Hanya bind ke localhost agar diakses lewat Nginx/Caddy HTTPS reverse proxy
+      - "127.0.0.1:3000:3000"
+    volumes:
+      # Mount soal & audio yang diupload terpisah ke VPS (bukan dari GitHub)
+      - ${PORTAL_TOEFL_DATA_FILE:-./portal-secrets/toefl-exams.json}:/app/data/toefl-exams.json:ro
+      - ${PORTAL_TOEFL_AUDIO_DIR:-./portal-secrets/toefl-audio}:/app/public/media/toefl-audio:ro
+    networks:
+      - portal_internal
+
+volumes:
+  portal_pgdata:
+
+networks:
+  portal_internal:
+    driver: bridge

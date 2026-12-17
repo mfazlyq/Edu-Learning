@@ -73,6 +73,8 @@ export interface EnrollmentRecordForDto {
   paymentProofNote: string | null;
   paymentStatus: string;
   moodleEnrolStatus: string;
+  toeflMaxAttempts?: number;
+  assignedToeflPackId?: string | null;
   createdAt: Date;
   course: {
     id: string;
@@ -105,6 +107,8 @@ export function toPublicEnrollmentDto(en: EnrollmentRecordForDto) {
     hasPaymentProof: Boolean(en.paymentProofNote),
     paymentStatus: en.paymentStatus,
     moodleEnrolStatus: en.moodleEnrolStatus,
+    toeflMaxAttempts: en.toeflMaxAttempts ?? 2,
+    assignedToeflPackId: en.assignedToeflPackId ?? null,
     createdAt: en.createdAt,
     course: en.course
       ? {
@@ -124,6 +128,9 @@ export function toPublicEnrollmentDto(en: EnrollmentRecordForDto) {
 export interface ToeflAttemptRecord {
   certificateCode: string;
   participantName: string;
+  packId?: string;
+  isPreviewOnly?: boolean;
+  attemptNumber?: number;
   listeningScore: number;
   structureScore: number;
   readingScore: number;
@@ -134,7 +141,11 @@ export interface ToeflAttemptRecord {
 export function toPublicToeflVerificationDto(attempt: ToeflAttemptRecord) {
   return {
     certificateCode: attempt.certificateCode,
+    participantName: attempt.participantName,
     participantNameMasked: maskName(attempt.participantName),
+    packId: attempt.packId ?? "quick-sim",
+    isPreviewOnly: Boolean(attempt.isPreviewOnly),
+    attemptNumber: attempt.attemptNumber ?? 1,
     listeningScore: attempt.listeningScore,
     structureScore: attempt.structureScore,
     readingScore: attempt.readingScore,
@@ -142,6 +153,6 @@ export function toPublicToeflVerificationDto(attempt: ToeflAttemptRecord) {
     completedAt: attempt.completedAt,
     isOfficialEtsScore: false,
     disclaimer:
-      "Hasil ini adalah simulasi prediksi internal EduCore, bukan skor resmi TOEFL ITP atau sertifikasi ETS.",
+      "Hasil ini adalah simulasi prediksi internal PT. Digilearn Technology Indonesia, bukan skor resmi TOEFL ITP atau sertifikasi ETS.",
   };
 }

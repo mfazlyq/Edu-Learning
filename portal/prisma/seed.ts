@@ -4,18 +4,14 @@ import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
-function resolveSeedPassword(envKey: string): {
-  password: string;
-  generated: boolean;
-} {
+function resolveSeedPassword(envKey: string): string {
   const fromEnv = process.env[envKey]?.trim();
-  if (fromEnv && fromEnv.length >= 12) {
-    return { password: fromEnv, generated: false };
+  if (!fromEnv || fromEnv.length < 12) {
+    throw new Error(
+      `Environment variable ${envKey} wajib diisi minimal 12 karakter untuk menjalankan seed development (tidak ada fallback password).`
+    );
   }
-  return {
-    password: crypto.randomBytes(16).toString("base64url"),
-    generated: true,
-  };
+  return fromEnv;
 }
 
 function hashToken(raw: string): string {
@@ -23,12 +19,9 @@ function hashToken(raw: string): string {
 }
 
 async function main() {
-  if (
-    process.env.NODE_ENV === "production" &&
-    process.env.ALLOW_PRODUCTION_SEED !== "true"
-  ) {
+  if (process.env.NODE_ENV === "production") {
     throw new Error(
-      "Seeding diblokir di environment production. Gunakan migrasi + pembuatan akun admin secara eksplisit."
+      "Seeding ditolak di environment production (NODE_ENV=production). Gunakan migrasi + pembuatan akun admin secara eksplisit."
     );
   }
 
@@ -46,16 +39,20 @@ async function main() {
     update: {},
     create: {
       id: "default",
-      businessName: "EduCore",
+      businessName: "PT. Digilearn Technology Indonesia",
       tagline:
-        "Pendampingan Belajar Digital, Tes Prediksi TOEFL & Layanan Instalasi dan Sewa LMS",
+        "Digital Learning • English Training • Assessment • Certification & Layanan Sewa LMS",
       whatsappNumber: "6280000000000",
-      supportEmail: "support@educore.local",
-      bankName: "BANK-CONTOH",
+      supportEmail: "support@digilearn.example",
+      bankName: "BCA",
       bankAccountNumber: "0000000000",
-      bankAccountName: "EduCore Demo Account",
-      qrisLabel: "QRIS EduCore Demo",
+      bankAccountName: "PT. Digilearn Technology Indonesia",
+      qrisLabel: "QRIS PT. Digilearn Technology Indonesia",
       moodleTrademarkNoticeAccepted: true,
+      enableToefl: true,
+      enableWebSolutions: false,
+      enableLmsServices: false,
+      enableOnlineClasses: false,
       targetLeads: 100,
       targetTrials: 40,
       targetPaid: 15,
@@ -64,19 +61,19 @@ async function main() {
     },
   });
 
-  // 2. Users (Admin, Instructors, Promoter, Student) - tanpa password hardcoded
-  const adminSecret = resolveSeedPassword("SEED_ADMIN_PASSWORD");
-  const demoSecret = resolveSeedPassword("SEED_DEMO_PASSWORD");
+  // 2. Users (Admin, Instructors, Promoter, Student) - wajib dari environment, tanpa fallback
+  const adminPassword = resolveSeedPassword("SEED_ADMIN_PASSWORD");
+  const demoPassword = resolveSeedPassword("SEED_DEMO_PASSWORD");
 
-  const adminPasswordHash = await bcrypt.hash(adminSecret.password, 12);
-  const demoPasswordHash = await bcrypt.hash(demoSecret.password, 12);
+  const adminPasswordHash = await bcrypt.hash(adminPassword, 12);
+  const demoPasswordHash = await bcrypt.hash(demoPassword, 12);
 
   const admin = await prisma.user.upsert({
-    where: { email: "admin@educore.local" },
+    where: { email: "admin@educore.example" },
     update: {},
     create: {
       name: "Admin EduCore (Demo)",
-      email: "admin@educore.local",
+      email: "admin@educore.example",
       phone: "6280000000001",
       passwordHash: adminPasswordHash,
       role: "ADMIN",
@@ -84,11 +81,11 @@ async function main() {
   });
 
   const instructorTech = await prisma.user.upsert({
-    where: { email: "pengajar.ti@educore.local" },
+    where: { email: "pengajar.ti@educore.example" },
     update: {},
     create: {
       name: "Pengajar TI (Sintetis)",
-      email: "pengajar.ti@educore.local",
+      email: "pengajar.ti@educore.example",
       phone: "6280000000002",
       passwordHash: demoPasswordHash,
       role: "INSTRUCTOR",
@@ -96,11 +93,11 @@ async function main() {
   });
 
   const instructorBiz = await prisma.user.upsert({
-    where: { email: "pengajar.akuntansi@educore.local" },
+    where: { email: "pengajar.akuntansi@educore.example" },
     update: {},
     create: {
       name: "Pengajar Akuntansi (Sintetis)",
-      email: "pengajar.akuntansi@educore.local",
+      email: "pengajar.akuntansi@educore.example",
       phone: "6280000000003",
       passwordHash: demoPasswordHash,
       role: "INSTRUCTOR",
@@ -108,11 +105,11 @@ async function main() {
   });
 
   const instructorLang = await prisma.user.upsert({
-    where: { email: "pengajar.inggris@educore.local" },
+    where: { email: "pengajar.inggris@educore.example" },
     update: {},
     create: {
       name: "Pengajar Bahasa Inggris (Sintetis)",
-      email: "pengajar.inggris@educore.local",
+      email: "pengajar.inggris@educore.example",
       phone: "6280000000004",
       passwordHash: demoPasswordHash,
       role: "INSTRUCTOR",
@@ -120,11 +117,11 @@ async function main() {
   });
 
   const promoter = await prisma.user.upsert({
-    where: { email: "promo.demo@educore.local" },
+    where: { email: "promo.demo@educore.example" },
     update: {},
     create: {
       name: "Tim Promosi Demo",
-      email: "promo.demo@educore.local",
+      email: "promo.demo@educore.example",
       phone: "6280000000005",
       passwordHash: demoPasswordHash,
       role: "PROMOTER",
@@ -133,11 +130,11 @@ async function main() {
   });
 
   await prisma.user.upsert({
-    where: { email: "peserta.demo@educore.local" },
+    where: { email: "peserta.demo@educore.example" },
     update: {},
     create: {
       name: "Peserta Contoh",
-      email: "peserta.demo@educore.local",
+      email: "peserta.demo@educore.example",
       phone: "6280000000006",
       passwordHash: demoPasswordHash,
       role: "STUDENT",
@@ -444,7 +441,7 @@ async function main() {
         courseId: createdCourses["akuntansi-dasar-dan-keuangan"],
         preferredMode: "MIX_TATAP_MAYA",
         applicantName: "Peserta Contoh",
-        applicantEmail: "peserta.demo@educore.local",
+        applicantEmail: "peserta.demo@educore.example",
         applicantPhone: "6280000000006",
         applicantRole: "Mahasiswa",
         isMinor: false,
@@ -479,7 +476,7 @@ async function main() {
         courseId: createdCourses["teknik-informatika-algoritma-struktur-data"],
         preferredMode: "FULL_TATAP_MAYA",
         applicantName: "Peserta Trial Contoh",
-        applicantEmail: "trial.contoh@educore.local",
+        applicantEmail: "trial.contoh@educore.example",
         applicantPhone: "6280000000007",
         applicantRole: "Mahasiswa",
         isMinor: false,
@@ -498,10 +495,10 @@ async function main() {
   if (existingToefl === 0) {
     await prisma.toeflAttempt.create({
       data: {
-        certificateCode: "TOEFL-SIM-2026-DEMO1",
-        verificationHash: hashToken(crypto.randomBytes(24).toString("hex")),
+        certificateCode: `TOEFL-SIM-2026-${crypto.randomBytes(16).toString("hex").toUpperCase()}`,
+        verificationHash: hashToken(crypto.randomBytes(24).toString("base64url")),
         participantName: "Peserta Contoh",
-        participantEmail: "peserta.demo@educore.local",
+        participantEmail: "peserta.demo@educore.example",
         enrollmentCode: "EDU-202612-001",
         listeningCorrect: 4,
         structureCorrect: 4,
@@ -629,7 +626,7 @@ async function main() {
   }
 
   console.log(
-    `Seed selesai untuk admin=${admin.email} (adminPassword=${adminSecret.generated ? "generated-ephemeral" : "from-env"}, demoPassword=${demoSecret.generated ? "generated-ephemeral" : "from-env"}).`
+    `Seed selesai untuk admin=${admin.email} (adminPassword=from-env, demoPassword=from-env).`
   );
 }
 

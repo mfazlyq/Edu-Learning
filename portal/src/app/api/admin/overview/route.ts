@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { getCurrentUser } from "@/lib/auth";
+import { decryptAdminToken, getCurrentUser } from "@/lib/auth";
 import { isMoodleIntegrationConfigured } from "@/lib/moodle";
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -59,7 +61,26 @@ export async function GET() {
       },
       orderBy: { createdAt: "desc" },
     }),
-    prisma.toeflAttempt.findMany({ orderBy: { completedAt: "desc" }, take: 20 }),
+    prisma.toeflAttempt.findMany({
+      select: {
+        id: true,
+        certificateCode: true,
+        participantName: true,
+        participantEmail: true,
+        enrollmentCode: true,
+        packId: true,
+        isPreviewOnly: true,
+        attemptNumber: true,
+        listeningScore: true,
+        structureScore: true,
+        readingScore: true,
+        totalScore: true,
+        verificationExpiresAt: true,
+        completedAt: true,
+      },
+      orderBy: { completedAt: "desc" },
+      take: 30,
+    }),
     prisma.user.findMany({
       where: { role: "INSTRUCTOR" },
       select: { id: true, name: true },
@@ -88,6 +109,27 @@ export async function GET() {
     .filter((e) => e.paymentStatus === "VERIFIED")
     .reduce((acc, e) => acc + e.amountDue, 0);
 
+  const toeflGroups = await prisma.toeflAttempt.groupBy({
+    by: ["enrollmentCode"],
+    where: { enrollmentCode: { not: null }, isPreviewOnly: false },
+    _count: { _all: true },
+  });
+  const toeflCountMap = new Map(
+    toeflGroups
+      .filter((g) => Boolean(g.enrollmentCode))
+      .map((g) => [g.enrollmentCode as string, g._count._all])
+  );
+
+  const enrollmentsWithQuota = enrollments.map((en) => {
+    const { lookupTokenEnc, ...rest } = en;
+    delete (rest as { lookupTokenHash?: string | null }).lookupTokenHash;
+    return {
+      ...rest,
+      accessToken: decryptAdminToken(lookupTokenEnc),
+      toeflAttemptsUsed: toeflCountMap.get(en.registrationCode) ?? 0,
+    };
+  });
+
   return NextResponse.json({
     setting,
     kpi: {
@@ -102,7 +144,7 @@ export async function GET() {
       recentLogs: moodleSyncLogs,
     },
     courses,
-    enrollments,
+    enrollments: enrollmentsWithQuota,
     institutionLeads,
     lmsPackages,
     contentPlans,

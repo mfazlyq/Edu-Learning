@@ -1,26 +1,39 @@
 import Link from "next/link";
 import { ShieldCheck, BookOpen, Server } from "lucide-react";
+import type { FeatureFlags } from "@/lib/features";
 
 interface FooterProps {
   businessName: string;
   supportEmail: string;
   whatsappNumber: string;
+  features: FeatureFlags;
 }
 
 export default function Footer({
   businessName,
   supportEmail,
   whatsappNumber,
+  features,
 }: FooterProps) {
   return (
     <footer className="no-print mt-16 border-t border-slate-200 bg-slate-900 text-slate-300">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-8 md:grid-cols-3">
           <div>
-            <h3 className="text-lg font-bold text-white">{businessName}</h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              Platform pendampingan belajar digital terjangkau untuk siswa dan
-              mahasiswa, simulasi TOEFL ITP bersertifikat, serta{" "}
+            <div className="inline-block rounded-lg bg-white px-2.5 py-1.5 shadow-sm">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/images/digilearn-logo.jpg"
+                alt={businessName}
+                className="h-8 w-auto object-contain"
+              />
+            </div>
+            <h3 className="mt-3 text-base font-bold text-white">
+              {businessName}
+            </h3>
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-400">
+              Digital Learning, English Training &amp; Assessment, TOEFL ITP
+              Prediction Test bersertifikat, serta{" "}
               <strong className="text-slate-200">
                 Layanan Instalasi dan Sewa LMS
               </strong>{" "}
@@ -33,24 +46,44 @@ export default function Footer({
               Layanan Utama
             </h4>
             <ul className="mt-3 space-y-2 text-sm">
+              {features.enableWebSolutions && (
+                <li>
+                  <Link href="/solusi-it" className="hover:text-white">
+                    Jasa Web &amp; Sistem Informasi Custom
+                  </Link>
+                </li>
+              )}
+              {features.enableLmsServices && (
+                <li>
+                  <Link href="/lms" className="hover:text-white">
+                    Instalasi &amp; Sewa LMS Sekolah/Kampus
+                  </Link>
+                </li>
+              )}
+              {features.enableToefl && (
+                <>
+                  <li>
+                    <Link href="/toefl" className="hover:text-white">
+                      TOEFL ITP® Prediction Test
+                    </Link>
+                  </li>
+                  <li>
+                    <Link href="/toefl/materi" className="hover:text-white">
+                      E-Book Panduan Materi TOEFL (PDF)
+                    </Link>
+                  </li>
+                </>
+              )}
+              {features.enableOnlineClasses && (
+                <li>
+                  <Link href="/kelas" className="hover:text-white">
+                    Katalog Kelas Online (3 Konsep Belajar)
+                  </Link>
+                </li>
+              )}
               <li>
-                <Link href="/kelas" className="hover:text-white">
-                  Katalog Kelas Online (3 Konsep Belajar)
-                </Link>
-              </li>
-              <li>
-                <Link href="/toefl" className="hover:text-white">
-                  TOEFL ITP Prediction Test
-                </Link>
-              </li>
-              <li>
-                <Link href="/lms" className="hover:text-white">
-                  Instalasi & Sewa LMS Sekolah/Kampus
-                </Link>
-              </li>
-              <li>
-                <Link href="/daftar" className="hover:text-white">
-                  Pendaftaran & Kelas Percobaan Gratis
+                <Link href="/cek-pendaftaran" className="hover:text-white">
+                  Cek Status &amp; Verifikasi Sertifikat
                 </Link>
               </li>
             </ul>
@@ -93,8 +126,8 @@ export default function Footer({
         </div>
 
         <div className="mt-8 border-t border-slate-800 pt-6 text-center text-xs text-slate-500">
-          © {new Date().getFullYear()} {businessName}. Dibangun sesuai dokumen
-          Konsep Bisnis Layanan Edukasi & LMS.
+          © {new Date().getFullYear()} {businessName}. Solusi Sistem Digital,
+          LMS Lembaga &amp; Sertifikasi Kompetensi.
         </div>
       </div>
     </footer>

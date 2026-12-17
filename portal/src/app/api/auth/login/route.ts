@@ -1,18 +1,30 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { SESSION_COOKIE_NAME, signSessionToken } from "@/lib/auth";
+import { getSessionCookieConfig, signSessionToken } from "@/lib/auth";
 import {
-  checkRateLimit,
+  checkRateLimitAsync,
   getClientIp,
+  hashRateLimitKeyPart,
   rateLimitExceededResponse,
 } from "@/lib/rate-limit";
-import { cleanText, isValidEmail, parseJsonObject } from "@/lib/validation";
+import {
+  assertAllowedKeys,
+  cleanText,
+  isValidEmail,
+  parseJsonObject,
+} from "@/lib/validation";
+
+const ALLOWED_LOGIN_KEYS = new Set(["email", "password"]);
 
 export async function POST(req: Request) {
   try {
     const ip = getClientIp(req);
-    const ipLimit = checkRateLimit(`login:ip:${ip}`, 20, 15 * 60 * 1000);
+    const ipLimit = await checkRateLimitAsync(
+      `login:ip:${ip}`,
+      20,
+      15 * 60 * 1000
+    );
     if (!ipLimit.allowed) {
       return rateLimitExceededResponse(ipLimit.retryAfterSeconds);
     }
@@ -25,11 +37,21 @@ export async function POST(req: Request) {
       );
     }
 
+    const keyCheck = assertAllowedKeys(bodyRes.data, ALLOWED_LOGIN_KEYS);
+    if (!keyCheck.ok) {
+      return NextResponse.json({ error: keyCheck.error }, { status: 400 });
+    }
+
     const emailRaw = cleanText(bodyRes.data.email, 160);
     const password =
       typeof bodyRes.data.password === "string" ? bodyRes.data.password : "";
 
-    if (!emailRaw || !isValidEmail(emailRaw.toLowerCase()) || !password || password.length > 128) {
+    if (
+      !emailRaw ||
+      !isValidEmail(emailRaw.toLowerCase()) ||
+      !password ||
+      password.length > 128
+    ) {
       return NextResponse.json(
         { error: "Email dan kata sandi wajib diisi dengan format valid." },
         { status: 400 }
@@ -37,8 +59,9 @@ export async function POST(req: Request) {
     }
 
     const email = emailRaw.toLowerCase();
-    const accountLimit = checkRateLimit(
-      `login:acct:${ip}:${email}`,
+    const accountHash = hashRateLimitKeyPart(email);
+    const accountLimit = await checkRateLimitAsync(
+      `login:acct:${ip}:${accountHash}`,
       8,
       15 * 60 * 1000
     );
@@ -47,7 +70,9 @@ export async function POST(req: Request) {
     }
 
     const user = await prisma.user.findUnique({ where: { email } });
-    const valid = user ? await bcrypt.compare(password, user.passwordHash) : false;
+    const valid = user
+      ? await bcrypt.compare(password, user.passwordHash)
+      : false;
 
     if (!user || !valid) {
       await prisma.auditLog
@@ -94,6 +119,7 @@ export async function POST(req: Request) {
       })
       .catch(() => {});
 
+    const cookieCfg = getSessionCookieConfig(req);
     const res = NextResponse.json({
       user: {
         id: user.id,
@@ -104,12 +130,9 @@ export async function POST(req: Request) {
       },
     });
 
-    res.cookies.set(SESSION_COOKIE_NAME, token, {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
+    res.cookies.set(cookieCfg.name, token, {
+      ...cookieCfg.options,
       maxAge: 7 * 24 * 60 * 60,
-      secure: process.env.NODE_ENV === "production",
     });
 
     return res;

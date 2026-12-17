@@ -5,9 +5,32 @@ import { toPublicCourseDto } from "@/lib/dto";
 import {
   VALID_COURSE_CATEGORIES,
   VALID_LEARNING_MODES,
+  assertAllowedKeys,
   cleanText,
+  parseEnum,
+  parseIntInRange,
   parseJsonObject,
+  parseOptionalHttpUrl,
+  parseStrictBoolean,
 } from "@/lib/validation";
+
+const ALLOWED_COURSE_CREATE_KEYS = new Set([
+  "title",
+  "category",
+  "audience",
+  "description",
+  "syllabus",
+  "learningMode",
+  "priceSingle",
+  "pricePackage",
+  "trialAvailable",
+  "livePlatform",
+  "liveLink",
+  "lmsCourseUrl",
+  "moodleCourseId",
+  "scheduleNote",
+  "instructorId",
+]);
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -63,33 +86,65 @@ export async function POST(req: Request) {
     }
     const body = bodyRes.data;
 
+    const keyCheck = assertAllowedKeys(body, ALLOWED_COURSE_CREATE_KEYS);
+    if (!keyCheck.ok) {
+      return NextResponse.json({ error: keyCheck.error }, { status: 400 });
+    }
+
     const title = cleanText(body.title, 180);
-    const category = cleanText(body.category, 60);
+    const categoryCheck = parseEnum(
+      body.category,
+      VALID_COURSE_CATEGORIES,
+      "category"
+    );
     const audience = cleanText(body.audience ?? "Siswa & Mahasiswa", 60);
     const description = cleanText(body.description, 2000);
-    const learningMode = String(body.learningMode || "MIX_TATAP_MAYA");
-    const priceSingle = Number(body.priceSingle ?? 0);
-    const pricePackage = Number(body.pricePackage ?? 0);
+    const modeCheck = parseEnum(
+      body.learningMode ?? "MIX_TATAP_MAYA",
+      VALID_LEARNING_MODES,
+      "learningMode"
+    );
+    const priceSingleCheck = parseIntInRange(
+      body.priceSingle ?? 0,
+      0,
+      100_000_000,
+      "priceSingle"
+    );
+    const pricePackageCheck = parseIntInRange(
+      body.pricePackage ?? 0,
+      0,
+      100_000_000,
+      "pricePackage"
+    );
+    const trialCheck =
+      body.trialAvailable === undefined
+        ? { ok: true as const, value: true }
+        : parseStrictBoolean(body.trialAvailable, "trialAvailable");
     const livePlatform = cleanText(body.livePlatform ?? "Google Meet", 50);
-    const liveLink = body.liveLink ? cleanText(body.liveLink, 300) : null;
-    const lmsCourseUrl = body.lmsCourseUrl
-      ? cleanText(body.lmsCourseUrl, 300)
-      : null;
-    const moodleCourseId =
-      body.moodleCourseId !== undefined && body.moodleCourseId !== null && body.moodleCourseId !== ""
-        ? Number(body.moodleCourseId)
-        : null;
+    const liveLinkCheck = parseOptionalHttpUrl(body.liveLink, 300, "liveLink");
+    const lmsUrlCheck = parseOptionalHttpUrl(
+      body.lmsCourseUrl,
+      300,
+      "lmsCourseUrl"
+    );
+
+    const moodleCourseIdCheck =
+      body.moodleCourseId === undefined ||
+      body.moodleCourseId === null ||
+      body.moodleCourseId === ""
+        ? { ok: true as const, value: null as number | null }
+        : parseIntInRange(body.moodleCourseId, 1, 1_000_000, "moodleCourseId");
+
     const scheduleNote =
       cleanText(body.scheduleNote ?? "Jadwal fleksibel via LMS", 200) ||
       "Jadwal fleksibel via LMS";
 
     if (
       !title ||
-      !category ||
-      !VALID_COURSE_CATEGORIES.has(category) ||
+      !categoryCheck.ok ||
       !audience ||
       !description ||
-      !VALID_LEARNING_MODES.has(learningMode) ||
+      !modeCheck.ok ||
       !livePlatform
     ) {
       return NextResponse.json(
@@ -98,28 +153,55 @@ export async function POST(req: Request) {
       );
     }
 
-    if (
-      !Number.isInteger(priceSingle) ||
-      !Number.isInteger(pricePackage) ||
-      priceSingle < 0 ||
-      pricePackage < 0 ||
-      priceSingle > 100_000_000 ||
-      pricePackage > 100_000_000
-    ) {
+    if (!priceSingleCheck.ok || !pricePackageCheck.ok) {
       return NextResponse.json(
-        { error: "Harga kelas harus berupa bilangan bulat antara 0 dan 100.000.000." },
+        {
+          error:
+            "Harga kelas harus berupa bilangan bulat antara 0 dan 100.000.000.",
+        },
         { status: 400 }
       );
     }
 
-    if (
-      moodleCourseId !== null &&
-      (!Number.isInteger(moodleCourseId) || moodleCourseId < 1)
-    ) {
+    if (!trialCheck.ok) {
+      return NextResponse.json({ error: trialCheck.error }, { status: 400 });
+    }
+    if (!liveLinkCheck.ok) {
+      return NextResponse.json({ error: liveLinkCheck.error }, { status: 400 });
+    }
+    if (!lmsUrlCheck.ok) {
+      return NextResponse.json({ error: lmsUrlCheck.error }, { status: 400 });
+    }
+    if (!moodleCourseIdCheck.ok) {
       return NextResponse.json(
-        { error: "moodleCourseId harus berupa bilangan bulat positif." },
+        { error: moodleCourseIdCheck.error },
         { status: 400 }
       );
+    }
+
+    let instructorId: string | null = null;
+    if (body.instructorId !== undefined && body.instructorId !== null && body.instructorId !== "") {
+      const cleanedInstructor = cleanText(body.instructorId, 80);
+      if (!cleanedInstructor) {
+        return NextResponse.json(
+          { error: "instructorId tidak valid." },
+          { status: 400 }
+        );
+      }
+      const instructor = await prisma.user.findFirst({
+        where: {
+          id: cleanedInstructor,
+          role: { in: ["INSTRUCTOR", "ADMIN"] },
+        },
+        select: { id: true },
+      });
+      if (!instructor) {
+        return NextResponse.json(
+          { error: "Pengajar tidak ditemukan." },
+          { status: 404 }
+        );
+      }
+      instructorId = instructor.id;
     }
 
     const syllabusArray = Array.isArray(body.syllabus)
@@ -144,31 +226,31 @@ export async function POST(req: Request) {
       data: {
         slug,
         title,
-        category,
+        category: categoryCheck.value,
         audience,
         description,
         syllabus: JSON.stringify(
           syllabusArray.length > 0 ? syllabusArray : ["Materi inti & latihan"]
         ),
-        learningMode,
-        priceSingle,
-        pricePackage,
-        trialAvailable: body.trialAvailable !== false,
+        learningMode: modeCheck.value,
+        priceSingle: priceSingleCheck.value,
+        pricePackage: pricePackageCheck.value,
+        trialAvailable: trialCheck.value,
         livePlatform,
-        liveLink,
-        lmsCourseUrl,
-        moodleCourseId,
+        liveLink: liveLinkCheck.value,
+        lmsCourseUrl: lmsUrlCheck.value,
+        moodleCourseId: moodleCourseIdCheck.value,
         scheduleNote,
-        instructorId:
-          typeof body.instructorId === "string" && body.instructorId
-            ? body.instructorId
-            : null,
+        instructorId,
       },
     });
 
     return NextResponse.json({ course }, { status: 201 });
   } catch (err) {
-    console.error("Create course error:", err instanceof Error ? err.message : "unknown");
+    console.error(
+      "Create course error:",
+      err instanceof Error ? err.message : "unknown"
+    );
     return NextResponse.json(
       { error: "Gagal menambahkan kelas." },
       { status: 500 }
