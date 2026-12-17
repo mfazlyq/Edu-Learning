@@ -31,7 +31,8 @@ export default async function RootLayout({
 
   const businessName =
     setting?.businessName || "PT. Digilearn Technology Indonesia";
-  const supportEmail = setting?.supportEmail || "support@educore.example";
+  const supportEmail =
+    setting?.supportEmail || "digilearntechnology@gmail.com";
   const whatsappNumber = setting?.whatsappNumber || "6280000000000";
   const features = resolveFeatureFlags(setting);
 

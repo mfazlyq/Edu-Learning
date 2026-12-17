@@ -43,7 +43,7 @@ async function main() {
       tagline:
         "Digital Learning • English Training • Assessment • Certification & Layanan Sewa LMS",
       whatsappNumber: "6280000000000",
-      supportEmail: "support@digilearn.example",
+      supportEmail: "digilearntechnology@gmail.com",
       bankName: "BCA",
       bankAccountNumber: "0000000000",
       bankAccountName: "PT. Digilearn Technology Indonesia",
