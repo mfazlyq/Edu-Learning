@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveFeatureFlags } from "@/lib/features";
@@ -8,6 +9,12 @@ import FeatureUnavailableView, {
 } from "@/components/FeatureUnavailableView";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "E-Book Panduan TOEFL Prediction 5 Bab | Digilearn",
+  description:
+    "Preview gratis Bab 1 E-Book panduan strategi TOEFL ITP Prediction (Listening, Structure, Reading) dan akses penuh 5 bab siap unduh PDF oleh PT. Digilearn Technology Indonesia.",
+};
 
 export default async function ToeflMateriPage() {
   const [setting, user] = await Promise.all([

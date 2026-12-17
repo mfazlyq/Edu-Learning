@@ -243,9 +243,9 @@ export default function FloatingWhatsAppWidget({
       )}
 
       {/* Delayed Greeting Bubble + Floating Launcher Row */}
-      <div className="flex items-center gap-2.5">
+      <div className="flex max-w-[calc(100vw-2rem)] items-center gap-2">
         {!isOpen && showGreeting && (
-          <div className="dl-fade-up flex items-center gap-2 rounded-2xl border border-slate-200 bg-white py-2 pl-3.5 pr-2 text-xs shadow-lg shadow-slate-900/10">
+          <div className="dl-fade-up hidden items-center gap-2 rounded-2xl border border-slate-200 bg-white py-2 pl-3.5 pr-2 text-xs shadow-lg shadow-slate-900/10 sm:flex">
             <button
               type="button"
               onClick={togglePopover}
@@ -279,7 +279,7 @@ export default function FloatingWhatsAppWidget({
           onClick={togglePopover}
           aria-expanded={isOpen}
           aria-label={isOpen ? "Tutup Chat WhatsApp" : "Hubungi Admin WhatsApp"}
-          className="group relative flex items-center gap-2.5 rounded-full border border-slate-700/80 bg-slate-900 px-4 py-3 text-sm font-semibold text-white shadow-xl shadow-slate-900/25 transition duration-300 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-2xl"
+          className="group relative flex items-center gap-2 rounded-full border border-slate-700/80 bg-slate-900 px-3.5 py-2.5 text-xs font-semibold text-white shadow-xl shadow-slate-900/25 transition duration-300 hover:-translate-y-0.5 hover:bg-slate-800 hover:shadow-2xl sm:gap-2.5 sm:px-4 sm:py-3 sm:text-sm"
         >
           <span className="relative flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
             {!isOpen && (

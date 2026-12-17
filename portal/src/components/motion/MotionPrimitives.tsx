@@ -146,25 +146,90 @@ export function RotatingPillarText() {
   );
 }
 
+const CIRCUIT_TRACES = [
+  {
+    d: "M 20 85 H 250 L 300 135 H 520",
+    stroke: "#2563eb",
+    width: 1.25,
+    delay: "0s",
+    node: { cx: 300, cy: 135, r: 3.5 },
+  },
+  {
+    d: "M 1180 90 H 940 L 890 140 H 680",
+    stroke: "#0284c7",
+    width: 1.25,
+    delay: "1.1s",
+    node: { cx: 890, cy: 140, r: 3.5 },
+  },
+  {
+    d: "M 0 245 H 190 L 245 300 H 410",
+    stroke: "#0ea5e9",
+    width: 1.15,
+    delay: "2s",
+    node: { cx: 245, cy: 300, r: 3 },
+  },
+  {
+    d: "M 1200 265 H 990 L 935 215 H 770",
+    stroke: "#d97706",
+    width: 1.1,
+    delay: "0.7s",
+    node: { cx: 935, cy: 215, r: 3 },
+  },
+  {
+    d: "M 55 430 H 295 L 345 380 H 515",
+    stroke: "#2563eb",
+    width: 1.15,
+    delay: "3.1s",
+    node: { cx: 345, cy: 380, r: 3 },
+  },
+  {
+    d: "M 1150 455 H 885 L 830 505 H 640",
+    stroke: "#0284c7",
+    width: 1.2,
+    delay: "1.8s",
+    node: { cx: 830, cy: 505, r: 3.5 },
+  },
+  {
+    d: "M 140 595 H 415 L 465 545 H 750 L 800 595 H 1060",
+    stroke: "#d97706",
+    width: 1.1,
+    delay: "2.6s",
+    node: { cx: 465, cy: 545, r: 3 },
+  },
+  {
+    d: "M 85 565 V 355 L 130 310 H 225",
+    stroke: "#0ea5e9",
+    width: 1.05,
+    delay: "3.7s",
+    node: { cx: 130, cy: 310, r: 2.8 },
+  },
+];
+
 /**
  * Subtle animated circuit-grid & ambient radial backdrop representing
  * "Digital + Learning + Technology" (matches Digilearn logo circuit motif).
  */
-export function DigitalCircuitBackdrop() {
+export function DigitalCircuitBackdrop({
+  fixed = false,
+}: {
+  fixed?: boolean;
+}) {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden"
+      className={`no-print pointer-events-none inset-0 overflow-hidden ${
+        fixed ? "fixed z-0" : "absolute"
+      }`}
     >
       {/* Subtle architectural grid */}
       <div
-        className="absolute inset-0 opacity-[0.38]"
+        className="absolute inset-0 opacity-[0.42]"
         style={{
           backgroundImage:
             "linear-gradient(to right, rgba(148,163,184,0.16) 1px, transparent 1px), linear-gradient(to bottom, rgba(148,163,184,0.16) 1px, transparent 1px)",
           backgroundSize: "44px 44px",
           maskImage:
-            "radial-gradient(ellipse 85% 75% at 50% 25%, #000 55%, transparent 100%)",
+            "radial-gradient(ellipse 95% 90% at 50% 35%, #000 62%, transparent 100%)",
         }}
       />
 
@@ -177,34 +242,28 @@ export function DigitalCircuitBackdrop() {
 
       {/* Animated SVG circuit traces connecting Digital -> Learning -> Technology */}
       <svg
-        className="absolute inset-0 h-full w-full opacity-40"
-        viewBox="0 0 1200 520"
+        className="absolute inset-0 h-full w-full opacity-45"
+        viewBox="0 0 1200 680"
         fill="none"
         preserveAspectRatio="none"
       >
-        <path
-          d="M 40 120 H 260 L 310 170 H 540"
-          stroke="#2563eb"
-          strokeWidth="1.25"
-          className="dl-circuit-line"
-        />
-        <path
-          d="M 1160 110 H 920 L 870 160 H 670"
-          stroke="#0284c7"
-          strokeWidth="1.25"
-          className="dl-circuit-line"
-          style={{ animationDelay: "1.6s" }}
-        />
-        <path
-          d="M 160 440 H 420 L 470 390 H 780 L 830 440 H 1080"
-          stroke="#d97706"
-          strokeWidth="1.1"
-          className="dl-circuit-line"
-          style={{ animationDelay: "2.8s" }}
-        />
-        <circle cx="310" cy="170" r="3.5" fill="#2563eb" />
-        <circle cx="870" cy="160" r="3.5" fill="#0284c7" />
-        <circle cx="470" cy="390" r="3" fill="#d97706" />
+        {CIRCUIT_TRACES.map((trace) => (
+          <g key={trace.d}>
+            <path
+              d={trace.d}
+              stroke={trace.stroke}
+              strokeWidth={trace.width}
+              className="dl-circuit-line"
+              style={{ animationDelay: trace.delay }}
+            />
+            <circle
+              cx={trace.node.cx}
+              cy={trace.node.cy}
+              r={trace.node.r}
+              fill={trace.stroke}
+            />
+          </g>
+        ))}
       </svg>
     </div>
   );
@@ -226,7 +285,7 @@ const CAPABILITIES_TOEFL = [
   "TOEFL ITP® Prediction Format",
   "3 Seksi Lengkap (Listening · Structure · Reading)",
   "2x Kesempatan & Ambil Nilai Tertinggi",
-  "Sertifikat PDF Resmi PT. Digilearn",
+  "Sertifikat PDF PT. Digilearn",
   "Verifikasi Sertifikat Token Kriptografi",
   "Pembayaran Praktis QRIS & Transfer BCA",
   "Konversi Skor Standar Otomatis",
@@ -254,15 +313,26 @@ export function TechCapabilityMarquee({
           <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-10 bg-gradient-to-l from-slate-900 to-transparent" />
 
           <div className="dl-marquee-track gap-6">
-            {[...items, ...items].map((item, idx) => (
+            {items.map((item) => (
               <div
-                key={`${item}-${idx}`}
+                key={item}
                 className="flex shrink-0 items-center gap-2.5 text-xs font-medium text-slate-300"
               >
                 <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
                 <span>{item}</span>
               </div>
             ))}
+            <div aria-hidden="true" className="flex shrink-0 items-center gap-6">
+              {items.map((item) => (
+                <div
+                  key={`dup-${item}`}
+                  className="flex shrink-0 items-center gap-2.5 text-xs font-medium text-slate-300"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-brand-500" />
+                  <span>{item}</span>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 

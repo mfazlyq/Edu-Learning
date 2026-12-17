@@ -1,12 +1,21 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveFeatureFlags } from "@/lib/features";
+import { TOEFL_FAQS } from "@/lib/site-profile";
 import ToeflExamClient from "@/components/ToeflExamClient";
 import FeatureUnavailableView, {
   AdminPreviewBanner,
 } from "@/components/FeatureUnavailableView";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title:
+    "Tes TOEFL Prediction Online 2x Kesempatan + Sertifikat Terverifikasi | Digilearn",
+  description:
+    "Portal TOEFL ITP Prediction Test online 140 soal (Listening 50, Structure 40, Reading 50) dengan 2x kesempatan, nilai tertinggi masuk sertifikat PDF terverifikasi, plus simulasi gratis 15 soal.",
+};
 
 export default async function ToeflPage() {
   const [setting, user] = await Promise.all([
@@ -31,12 +40,38 @@ export default async function ToeflPage() {
     );
   }
 
+  const paymentSummary = {
+    bankName: setting?.bankName || "BCA",
+    bankAccountNumber: setting?.bankAccountNumber || "",
+    bankAccountName: setting?.bankAccountName || "",
+    whatsappNumber,
+  };
+
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: TOEFL_FAQS.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
+  };
+
   return (
     <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(faqSchema).replace(/</g, "\\u003c"),
+        }}
+      />
       {!features.enableToefl && isAdmin && (
         <AdminPreviewBanner featureLabel="TOEFL ITP® Prediction Test (/toefl)" />
       )}
-      <ToeflExamClient />
+      <ToeflExamClient paymentSummary={paymentSummary} />
     </>
   );
 }

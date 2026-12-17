@@ -47,7 +47,7 @@ export const TOEFL_EBOOK_META = {
   title: "Panduan Strategi & Materi Inti TOEFL ITP® Prediction",
   subtitle:
     "E-Book Eksklusif Peserta — Level 1 Complete Mastery (Listening, Structure & Reading)",
-  edition: "Edisi Resmi 2026 · Kurikulum 140 Soal (115 Menit)",
+  edition: "Edisi 2026 · Kurikulum 140 Soal (115 Menit)",
   publisher: "PT. Digilearn Technology Indonesia",
   trademarkNote:
     "Materi ini disusun secara orisinal oleh PT. Digilearn Technology Indonesia sebagai panduan belajar persiapan simulasi English Proficiency / TOEFL ITP® Prediction Test. TOEFL® dan TOEFL ITP® adalah merek dagang terdaftar milik ETS®.",
@@ -69,7 +69,7 @@ export const TOEFL_EBOOK_CHAPTERS: EbookChapter[] = [
     ],
     concepts: [
       {
-        title: "Struktur Resmi 3 Seksi (140 Soal · Total Skor 310–677)",
+        title: "Struktur 3 Seksi Lengkap (140 Soal · Total Skor 310–677)",
         summary:
           "Berbeda dari tes berbasis esai, TOEFL ITP® Prediction Level 1 menguji ketepatan memahami bahasa Inggris akademik secara cepat melalui 3 seksi berurutan:",
         bullets: [

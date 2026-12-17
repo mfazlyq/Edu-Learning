@@ -9,7 +9,7 @@ import {
   SERVICE_TYPE_LABELS,
   formatRupiah,
 } from "@/lib/constants";
-import { Award, ExternalLink, Search } from "lucide-react";
+import { Award, ExternalLink, Eye, EyeOff, Search } from "lucide-react";
 import PaymentInstructionCard, {
   type PublicPaymentInfo,
 } from "@/components/PaymentInstructionCard";
@@ -53,6 +53,7 @@ function CekPendaftaranContent() {
 
   const [code, setCode] = useState(initialCode);
   const [token, setToken] = useState(initialToken);
+  const [showToken, setShowToken] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [enrollment, setEnrollment] = useState<EnrollmentDetail | null>(null);
@@ -145,8 +146,8 @@ function CekPendaftaranContent() {
       enrollment.paymentStatus === "FREE");
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6 lg:px-8">
-      <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">
+    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+      <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
         Cek Status Pendaftaran & Pembayaran
       </h1>
       <p className="mt-2 text-sm text-slate-600">
@@ -159,7 +160,7 @@ function CekPendaftaranContent() {
           e.preventDefault();
           lookupCode(code, token);
         }}
-        className="mt-6 grid gap-3 sm:grid-cols-5"
+        className="mt-5 grid gap-3 sm:grid-cols-5"
       >
         <input
           type="text"
@@ -168,13 +169,28 @@ function CekPendaftaranContent() {
           placeholder="Kode pendaftaran (EDU-...)"
           className="sm:col-span-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 font-mono text-sm uppercase focus:border-brand-500 focus:outline-none"
         />
-        <input
-          type="text"
-          value={token}
-          onChange={(e) => setToken(e.target.value)}
-          placeholder="Token akses rahasia"
-          className="sm:col-span-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 font-mono text-sm focus:border-brand-500 focus:outline-none"
-        />
+        <div className="relative sm:col-span-2">
+          <input
+            type={showToken ? "text" : "password"}
+            value={token}
+            onChange={(e) => setToken(e.target.value)}
+            placeholder="Token akses rahasia"
+            autoComplete="off"
+            className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-4 pr-10 font-mono text-sm focus:border-brand-500 focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => setShowToken((prev) => !prev)}
+            aria-label={showToken ? "Sembunyikan token" : "Lihat token"}
+            className="absolute inset-y-0 right-2 flex items-center px-1.5 text-slate-500 hover:text-slate-800"
+          >
+            {showToken ? (
+              <EyeOff className="h-4 w-4" />
+            ) : (
+              <Eye className="h-4 w-4" />
+            )}
+          </button>
+        </div>
         <button
           type="submit"
           disabled={loading}

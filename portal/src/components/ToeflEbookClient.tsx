@@ -284,13 +284,13 @@ export default function ToeflEbookClient({
             <div className="lg:col-span-8">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/15 px-3 py-1 text-xs font-bold text-amber-200">
                 <Sparkles className="h-3.5 w-3.5" />
-                Bonus Resmi Paket TOEFL ({formatRupiah(TOEFL_PRICE_DEFAULT)})
+                Bonus Paket TOEFL Prediction ({formatRupiah(TOEFL_PRICE_DEFAULT)})
               </span>
               <h1 className="mt-4 text-2xl font-extrabold tracking-tight sm:text-4xl sm:leading-tight">
                 {TOEFL_EBOOK_META.title}
               </h1>
               <p className="mt-3 max-w-2xl text-sm leading-relaxed text-slate-200 sm:text-base">
-                Bukan hanya ujian — setiap pendaftaran resmi{" "}
+                Bukan hanya ujian — setiap pendaftaran paket berbayar{" "}
                 <strong>{businessName}</strong> sudah termasuk akses{" "}
                 <strong>E-Book Strategi 5 Bab (Siap Download PDF)</strong>{" "}
                 yang dirancang khusus selaras dengan 3 paket Final Test Level 1

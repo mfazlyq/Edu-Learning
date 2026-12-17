@@ -21,6 +21,10 @@ import {
   Volume2,
 } from "lucide-react";
 import DigilearnCertificate from "@/components/DigilearnCertificate";
+import NonEtsDisclaimer from "@/components/NonEtsDisclaimer";
+import PaymentFlowAndSlaSection from "@/components/PaymentFlowAndSlaSection";
+import ToeflDetailsAndFaqSection from "@/components/ToeflDetailsAndFaqSection";
+import ToeflSampleAndTestimonials from "@/components/ToeflSampleAndTestimonials";
 import PaymentInstructionCard, {
   type PublicPaymentInfo,
 } from "@/components/PaymentInstructionCard";
@@ -29,6 +33,7 @@ import {
   buildWhatsAppUrl,
   formatRupiah,
 } from "@/lib/constants";
+import { SITE_PROFILE } from "@/lib/site-profile";
 
 type ToeflSection = "LISTENING" | "STRUCTURE" | "READING";
 
@@ -130,7 +135,16 @@ function renderFormattedPrompt(text: string) {
   });
 }
 
-export default function ToeflPage() {
+interface ToeflExamClientProps {
+  paymentSummary?: {
+    bankName?: string;
+    bankAccountNumber?: string;
+    bankAccountName?: string;
+    whatsappNumber?: string;
+  };
+}
+
+export default function ToeflPage({ paymentSummary }: ToeflExamClientProps = {}) {
   const [packs, setPacks] = useState<PublicExamPackMeta[]>([]);
   const [selectedPackId, setSelectedPackId] = useState<string>("");
   const [activePack, setActivePack] = useState<PublicExamPackMeta | null>(null);
@@ -307,9 +321,10 @@ export default function ToeflPage() {
 
   useEffect(() => {
     setOriginUrl(window.location.origin);
-    void loadPack();
-
     const params = new URLSearchParams(window.location.search);
+    const packParam = params.get("pack")?.trim() || "";
+    void loadPack(packParam || undefined);
+
     const codeParam = params.get("code")?.trim() || "";
     const tokenParam = params.get("token")?.trim() || "";
     if (codeParam && tokenParam) {
@@ -324,6 +339,15 @@ export default function ToeflPage() {
       setRegCode(regCodeParam.toUpperCase());
       setAccessToken(regTokenParam);
       void checkFinalTestAccess(regCodeParam, regTokenParam);
+    }
+
+    const targetHash = window.location.hash?.replace(/^#/, "");
+    if (targetHash) {
+      window.setTimeout(() => {
+        document
+          .getElementById(targetHash)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }, 220);
     }
   }, [loadPack, handleLookupCertificate, checkFinalTestAccess]);
 
@@ -688,12 +712,13 @@ export default function ToeflPage() {
             <Award className="h-3.5 w-3.5" />
             TOEFL ITP® Prediction Test — PT. Digilearn Technology Indonesia
           </span>
-          <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">
-            Ujian TOEFL ITP Prediction Test Online ({formatRupiah(TOEFL_PRICE_DEFAULT)})
+          <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            Ujian TOEFL ITP® Prediction Test Online ({formatRupiah(TOEFL_PRICE_DEFAULT)})
           </h1>
           <p className="mt-2 text-sm text-slate-600">
-            Kerjakan langsung di website (Listening, Structure, Reading). Setiap
-            pendaftaran resmi yang disetujui Admin mendapat{" "}
+            Kerjakan langsung di website (Listening 50, Structure 40, Reading 50)
+            — cocok {SITE_PROFILE.targetAudienceLine} Setiap pendaftaran paket
+            berbayar yang disetujui Admin mendapat{" "}
             <strong className="text-slate-900">
               2x kesempatan ujian dengan paket soal yang sama
             </strong>{" "}
@@ -702,9 +727,22 @@ export default function ToeflPage() {
             Simulasi 15 soal gratis tersedia sebagai preview (skor &amp;
             sertifikat terkunci).
           </p>
+          <NonEtsDisclaimer compact className="mt-4" />
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <button
+            type="button"
+            onClick={() => {
+              void loadPack("quick-sim");
+              document
+                .getElementById("paket-ujian")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-950 hover:bg-amber-100"
+          >
+            Simulasi Gratis (15 Soal)
+          </button>
           <Link
             href="/toefl/materi"
             className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-100"
@@ -733,14 +771,18 @@ export default function ToeflPage() {
       </div>
 
       {!started && !result && (
-        <div className="no-print mt-8 rounded-2xl border border-brand-200 bg-gradient-to-br from-brand-50 via-white to-slate-50 p-6 shadow-sm">
+        <div
+          id="paket-ujian"
+          className="no-print mt-8 scroll-mt-24 rounded-2xl border border-brand-200 bg-gradient-to-br from-brand-50 via-white to-slate-50 p-6 shadow-sm"
+        >
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-100 px-3 py-1 text-[11px] font-bold text-brand-800">
               <Layers className="h-3.5 w-3.5" />
               Pilih Paket Ujian Online
             </span>
             <h2 className="mt-2 text-lg font-bold text-slate-900">
-              Final Test Resmi PT (2x Kesempatan · Nilai Tertinggi) vs Simulasi Gratis
+              Final Test TOEFL Prediction PT. Digilearn (2x Kesempatan · Nilai
+              Tertinggi) vs Simulasi Gratis
             </h2>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">
               Nilai otomatis dikonversi per section (Listening, Structure,
@@ -1030,8 +1072,8 @@ export default function ToeflPage() {
                       </button>
                     ) : (
                       <p className="rounded-lg bg-white p-3 text-xs font-semibold text-slate-700">
-                        Kuota 2x kesempatan ujian telah habis. Sertifikat resmi
-                        menggunakan nilai tertinggi Anda (
+                        Kuota 2x kesempatan ujian telah habis. Sertifikat TOEFL
+                        Prediction menggunakan nilai tertinggi Anda (
                         <strong>{accessState.bestAttempt?.totalScore}</strong>).
                       </p>
                     )}
@@ -1111,7 +1153,10 @@ export default function ToeflPage() {
       )}
 
       {!started && !result && (
-        <div className="no-print mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div
+          id="verifikasi"
+          className="no-print mt-6 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+        >
           <h2 className="text-sm font-bold text-slate-900">
             Verifikasi Sertifikat PT. Digilearn Technology Indonesia
           </h2>
@@ -1145,6 +1190,27 @@ export default function ToeflPage() {
           {certLookupError && (
             <p className="mt-2 text-xs text-red-600">{certLookupError}</p>
           )}
+        </div>
+      )}
+
+      {!started && !result && (
+        <div className="no-print mt-8 space-y-8">
+          <PaymentFlowAndSlaSection
+            bankName={paymentSummary?.bankName || paymentInfo?.bankName || "BCA"}
+            bankAccountNumber={
+              paymentSummary?.bankAccountNumber ||
+              paymentInfo?.bankAccountNumber ||
+              ""
+            }
+            bankAccountName={
+              paymentSummary?.bankAccountName ||
+              paymentInfo?.bankAccountName ||
+              ""
+            }
+            priceAmount={TOEFL_PRICE_DEFAULT}
+          />
+          <ToeflSampleAndTestimonials />
+          <ToeflDetailsAndFaqSection />
         </div>
       )}
 
@@ -1547,12 +1613,27 @@ export default function ToeflPage() {
 
                 <div className="mt-4 rounded-xl bg-slate-50 p-3 text-xs text-slate-700">
                   {isPreviewCert ? (
-                    <span>
-                      Daftar paket resmi PT. Digilearn Technology Indonesia (
-                      <strong>{formatRupiah(TOEFL_PRICE_DEFAULT)}</strong>)
-                      untuk mendapatkan 2x kesempatan ujian 140 soal &amp;
-                      sertifikat tanpa blur.
-                    </span>
+                    <div className="flex flex-col gap-3 rounded-xl border border-brand-200 bg-brand-50/70 p-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div>
+                        <p className="font-bold text-slate-900">
+                          Simulasi Gratis Selesai! Siap Ukur Skor Penuh Anda?
+                        </p>
+                        <p className="mt-1 leading-relaxed text-slate-700">
+                          Daftar paket TOEFL ITP® Prediction PT. Digilearn
+                          Technology Indonesia (
+                          <strong>{formatRupiah(TOEFL_PRICE_DEFAULT)}</strong>)
+                          untuk membuka 140 soal (Listening 50, Structure 40,
+                          Reading 50), 2x kesempatan ujian, E-Book 5 Bab, &amp;
+                          sertifikat PDF terverifikasi tanpa blur.
+                        </p>
+                      </div>
+                      <Link
+                        href="/daftar?serviceType=TOEFL_PREDICTION"
+                        className="inline-flex shrink-0 items-center justify-center rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-700"
+                      >
+                        Daftar Paket Test ({formatRupiah(TOEFL_PRICE_DEFAULT)})
+                      </Link>
+                    </div>
                   ) : (
                     <span>
                       Sesuai aturan ujian, kunci jawaban dan pembahasan tidak

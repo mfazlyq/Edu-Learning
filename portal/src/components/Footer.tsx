@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ShieldCheck, BookOpen, Server } from "lucide-react";
 import type { FeatureFlags } from "@/lib/features";
+import { SITE_PROFILE } from "@/lib/site-profile";
 
 interface FooterProps {
   businessName: string;
@@ -15,10 +16,17 @@ export default function Footer({
   whatsappNumber,
   features,
 }: FooterProps) {
+  const officialEmailDisplay =
+    supportEmail || SITE_PROFILE.contact.officialDomainEmail;
+
+  const hasSocial =
+    Boolean(SITE_PROFILE.contact.instagramUrl) ||
+    Boolean(SITE_PROFILE.contact.tiktokUrl);
+
   return (
-    <footer className="no-print mt-16 border-t border-slate-200 bg-slate-900 text-slate-300">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid gap-8 md:grid-cols-3">
+    <footer className="no-print relative z-10 mt-16 border-t border-slate-200 bg-slate-900 text-slate-300">
+      <div className="mx-auto max-w-7xl px-4 pb-24 pt-12 sm:px-6 sm:pb-12 lg:px-8">
+        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <div className="inline-block rounded-lg bg-white px-2.5 py-1.5 shadow-sm">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -83,10 +91,69 @@ export default function Footer({
               )}
               <li>
                 <Link href="/cek-pendaftaran" className="hover:text-white">
-                  Cek Status &amp; Verifikasi Sertifikat
+                  Cek Status Pendaftaran
+                </Link>
+              </li>
+              {features.enableToefl && (
+                <li>
+                  <Link href="/toefl#verifikasi" className="hover:text-white">
+                    Verifikasi Sertifikat
+                  </Link>
+                </li>
+              )}
+            </ul>
+          </div>
+
+          <div>
+            <h4 className="text-sm font-semibold uppercase tracking-wider text-white">
+              Perusahaan &amp; Legal
+            </h4>
+            <ul className="mt-3 space-y-2 text-sm">
+              <li>
+                <Link href="/tentang" className="hover:text-white">
+                  Tentang Kami
+                </Link>
+              </li>
+              <li>
+                <Link href="/artikel" className="hover:text-white">
+                  Artikel &amp; Panduan Belajar
+                </Link>
+              </li>
+              <li>
+                <Link href="/syarat-ketentuan" className="hover:text-white">
+                  Syarat &amp; Ketentuan
+                </Link>
+              </li>
+              <li>
+                <Link href="/kebijakan-privasi" className="hover:text-white">
+                  Kebijakan Privasi
                 </Link>
               </li>
             </ul>
+            {hasSocial && (
+              <div className="mt-4 flex flex-wrap gap-3 text-xs font-semibold">
+                {SITE_PROFILE.contact.instagramUrl && (
+                  <a
+                    href={SITE_PROFILE.contact.instagramUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 transition hover:border-slate-500 hover:text-white"
+                  >
+                    Instagram
+                  </a>
+                )}
+                {SITE_PROFILE.contact.tiktokUrl && (
+                  <a
+                    href={SITE_PROFILE.contact.tiktokUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 transition hover:border-slate-500 hover:text-white"
+                  >
+                    TikTok
+                  </a>
+                )}
+              </div>
+            )}
           </div>
 
           <div>
@@ -119,8 +186,11 @@ export default function Footer({
                 </span>
               </li>
             </ul>
-            <p className="mt-3 text-xs text-slate-400">
-              Email: {supportEmail} · WhatsApp: +{whatsappNumber}
+            <p className="mt-3 break-words text-xs text-slate-400">
+              Email: {officialEmailDisplay}
+            </p>
+            <p className="mt-1 text-xs text-slate-400">
+              WhatsApp: +{whatsappNumber}
             </p>
           </div>
         </div>

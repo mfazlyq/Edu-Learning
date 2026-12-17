@@ -168,7 +168,7 @@ export default function PaymentInstructionCard({
           </a>
         </div>
 
-        {/* QR Code Pembayaran (QRIS Resmi / QR WhatsApp Admin) */}
+        {/* QR Code Pembayaran (QRIS Merchant / QR WhatsApp Admin) */}
         <div className="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-center">
           <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700">
             <QrCode className="h-4 w-4" />
@@ -191,7 +191,7 @@ export default function PaymentInstructionCard({
           <p className="text-[11px] leading-relaxed text-slate-600">
             {hasRealQris
               ? `Scan kode QRIS di atas melalui e-wallet / mobile banking (${paymentInfo.qrisLabel}), lalu kirim bukti bayar ke WhatsApp Admin.`
-              : "Scan QR di atas untuk langsung terhubung ke WhatsApp Admin (atau Admin dapat mengisi string QRIS Merchant resmi di menu Pengaturan Admin)."}
+              : "Scan QR di atas untuk langsung terhubung ke WhatsApp Admin (atau Admin dapat mengisi string QRIS Merchant di menu Pengaturan Admin)."}
           </p>
         </div>
       </div>

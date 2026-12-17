@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import {
@@ -7,8 +8,9 @@ import {
   formatRupiah,
 } from "@/lib/constants";
 import { resolveFeatureFlags } from "@/lib/features";
+import { SITE_PROFILE } from "@/lib/site-profile";
+import NonEtsDisclaimer from "@/components/NonEtsDisclaimer";
 import {
-  DigitalCircuitBackdrop,
   RotatingPillarText,
   ScrollReveal,
   SpotlightCard,
@@ -33,6 +35,12 @@ import {
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "TOEFL ITP Prediction Test Online Rp89.999 | Digilearn",
+  description:
+    "Ikuti TOEFL ITP Prediction Test online dari PT. Digilearn Technology Indonesia untuk mahasiswa, pelamar kerja, dan persiapan tes resmi. Rp89.999, 2x kesempatan, E-Book 5 bab & sertifikat terverifikasi.",
+};
 
 const IT_DIVISIONS = [
   {
@@ -130,7 +138,7 @@ export default async function HomePage() {
             code: onlyToeflActive ? "01" : "03",
             href: "/toefl",
             title: "TOEFL ITP® Prediction Test",
-            desc: `Resmi ${formatRupiah(toeflPrice)} · 2x kesempatan tes + sertifikat PDF terverifikasi.`,
+            desc: `Biaya ${formatRupiah(toeflPrice)} · 2x kesempatan tes + sertifikat PDF terverifikasi.`,
             badgeBg: "bg-emerald-600 text-white",
             cardCls:
               "border-brand-200 bg-brand-50/50 hover:border-brand-500 hover:bg-white",
@@ -155,10 +163,9 @@ export default async function HomePage() {
   ];
 
   return (
-    <div className="bg-white">
+    <div>
       {/* 1. Hero Section */}
-      <section className="relative overflow-hidden border-b border-slate-200 bg-gradient-to-b from-slate-50 via-white to-white">
-        <DigitalCircuitBackdrop />
+      <section className="relative overflow-hidden border-b border-slate-200/80 bg-gradient-to-b from-slate-50/75 via-white/70 to-white/75">
         <div className="relative z-10 mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:px-8">
           <div className="grid items-center gap-10 lg:grid-cols-12 lg:gap-12">
             <div className="dl-fade-up lg:col-span-7">
@@ -182,11 +189,16 @@ export default async function HomePage() {
                   </h1>
                   <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
                     Ikuti ujian simulasi bahasa Inggris terstandar 3 seksi
-                    lengkap dari {businessName}. Sudah termasuk{" "}
+                    lengkap dari {businessName}{" "}
+                    <strong className="font-semibold text-slate-800">
+                      {SITE_PROFILE.targetAudienceLine}
+                    </strong>{" "}
+                    Sudah termasuk{" "}
                     <strong>E-Book Panduan Strategi 5 Bab (PDF)</strong>,{" "}
                     <strong>2x kesempatan mengerjakan</strong>, serta
                     sertifikat digital ber-token kriptografi.
                   </p>
+                  <NonEtsDisclaimer compact className="mt-4 max-w-2xl" />
                 </>
               ) : (
                 <>
@@ -196,13 +208,17 @@ export default async function HomePage() {
                   </h1>
                   <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
                     Partner teknologi dan edukasi terpadu dari {businessName} —
-                    menghadirkan layanan digital yang terukur, aman, dan
-                    terverifikasi.
+                    termasuk program{" "}
+                    <strong>TOEFL ITP® Prediction Test</strong>{" "}
+                    {SITE_PROFILE.targetAudienceLine}
                   </p>
+                  {features.enableToefl && (
+                    <NonEtsDisclaimer compact className="mt-4 max-w-2xl" />
+                  )}
                 </>
               )}
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-7 flex flex-wrap items-center gap-3">
                 {features.enableWebSolutions && (
                   <Link
                     href="/solusi-it"
@@ -213,13 +229,22 @@ export default async function HomePage() {
                   </Link>
                 )}
                 {features.enableToefl && (
-                  <Link
-                    href="/toefl"
-                    className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
-                  >
-                    <Award className="h-4 w-4" />
-                    Mulai / Daftar TOEFL ({formatRupiah(toeflPrice)})
-                  </Link>
+                  <>
+                    <Link
+                      href="/toefl"
+                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 sm:w-auto"
+                    >
+                      <Award className="h-4 w-4" />
+                      Daftar TOEFL Prediction ({formatRupiah(toeflPrice)})
+                    </Link>
+                    <Link
+                      href="/toefl?pack=quick-sim#paket-ujian"
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950 transition hover:bg-amber-100 sm:w-auto"
+                    >
+                      <Sparkles className="h-4 w-4 text-amber-700" />
+                      Coba Simulasi Gratis (15 Soal)
+                    </Link>
+                  </>
                 )}
                 {features.enableToefl && onlyToeflActive && (
                   <>
@@ -306,7 +331,7 @@ export default async function HomePage() {
                     </h2>
                   </div>
                   <span className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
-                    Resmi PT
+                    PT. Digilearn
                   </span>
                 </div>
 
@@ -374,7 +399,7 @@ export default async function HomePage() {
                             </p>
                             <p className="mt-0.5 text-xs text-slate-600">
                               Validasi keaslian nomor sertifikat &amp; token
-                              resmi peserta secara online.
+                              verifikasi peserta secara online.
                             </p>
                           </div>
                         </div>
@@ -601,19 +626,19 @@ export default async function HomePage() {
                     English Assessment &amp; Certification
                   </div>
                   <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-                    TOEFL ITP® Prediction Test — Resmi {businessName}
+                    TOEFL ITP® Prediction Test — {businessName}
                   </h2>
                   <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-200">
-                    Ujian standar 3 seksi lengkap (Listening, Structure &amp;
-                    Written Expression, Reading) dengan konversi skor standar.
+                    Ujian simulasi 3 seksi lengkap (Listening, Structure &amp;
+                    Written Expression, Reading) dengan konversi skor 310–677.
                     Peserta mendapatkan{" "}
                     <strong>2x kesempatan mengerjakan</strong> dan nilai
-                    tertinggi otomatis tercatat di sertifikat PDF resmi
-                    perusahaan.
+                    tertinggi otomatis tercatat di sertifikat PDF terverifikasi{" "}
+                    {businessName}.
                   </p>
                   <div className="mt-5 flex flex-wrap gap-3 text-xs text-slate-200">
                     <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
-                      Biaya Resmi: <strong>{formatRupiah(toeflPrice)}</strong>
+                      Biaya Program: <strong>{formatRupiah(toeflPrice)}</strong>
                     </span>
                     <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
                       Bonus: E-Book 5 Bab (PDF)
@@ -622,6 +647,10 @@ export default async function HomePage() {
                       Pembayaran QRIS / Transfer BCA
                     </span>
                   </div>
+                  <p className="mt-4 max-w-2xl rounded-xl border border-amber-300/30 bg-amber-400/10 px-3.5 py-2.5 text-xs leading-relaxed text-amber-100">
+                    <strong>Disclaimer (Non-ETS):</strong>{" "}
+                    {SITE_PROFILE.nonEtsDisclaimerText}
+                  </p>
                 </div>
 
                 <div className="flex flex-col gap-3 lg:col-span-4 lg:items-end">
@@ -829,8 +858,8 @@ export default async function HomePage() {
                   <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-700" />
                   <span>
                     <strong>Batas Layanan Akademik:</strong> Seluruh program
-                    asesmen dan pendampingan belajar resmi, bukan layanan joki
-                    tugas atau ujian.
+                    asesmen dan pendampingan belajar terstandar, bukan layanan
+                    joki tugas atau ujian.
                   </span>
                 </div>
                 <div className="flex items-start gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-emerald-950">
@@ -844,10 +873,8 @@ export default async function HomePage() {
                 <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-slate-700">
                   <BookOpen className="mt-0.5 h-5 w-5 shrink-0 text-brand-600" />
                   <span>
-                    <strong>Disclaimer TOEFL Prediction:</strong> Sertifikat
-                    merupakan hasil simulasi terstandar milik {businessName},
-                    bukan sertifikat resmi ETS® kecuali disyaratkan dan diakui
-                    oleh instansi penerima terkait.
+                    <strong>Disclaimer TOEFL Prediction:</strong>{" "}
+                    {SITE_PROFILE.nonEtsDisclaimerText}
                   </span>
                 </div>
               </div>

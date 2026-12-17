@@ -9,6 +9,7 @@ import {
   formatRupiah,
 } from "@/lib/constants";
 import { CheckCircle2, KeyRound, ShieldAlert } from "lucide-react";
+import NonEtsDisclaimer from "@/components/NonEtsDisclaimer";
 import PaymentInstructionCard, {
   type PublicPaymentInfo,
 } from "@/components/PaymentInstructionCard";
@@ -560,11 +561,29 @@ export default function RegistrationFormClient({
             className="mt-0.5 h-4 w-4 rounded border-amber-400"
           />
           <span>
-            Saya menyetujui kebijakan kepemilikan data, backup, dan perlindungan
-            data pribadi (data dikumpulkan seperlunya untuk layanan belajar).
+            Saya telah membaca dan menyetujui{" "}
+            <Link
+              href="/syarat-ketentuan"
+              target="_blank"
+              className="font-semibold text-brand-700 underline hover:text-brand-800"
+            >
+              Syarat &amp; Ketentuan
+            </Link>{" "}
+            serta{" "}
+            <Link
+              href="/kebijakan-privasi"
+              target="_blank"
+              className="font-semibold text-brand-700 underline hover:text-brand-800"
+            >
+              Kebijakan Privasi
+            </Link>{" "}
+            (termasuk persetujuan orang tua/wali bila peserta berusia di bawah
+            18 tahun dan perlindungan data pribadi).
           </span>
         </label>
       </div>
+
+      <NonEtsDisclaimer compact />
 
       <button
         type="submit"

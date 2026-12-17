@@ -64,7 +64,7 @@ export default function DigilearnCertificate({
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/images/digilearn-cert-template.jpg"
-        alt="Sertifikat Resmi PT. Digilearn Technology Indonesia"
+        alt="Sertifikat TOEFL ITP Prediction PT. Digilearn Technology Indonesia"
         className="block h-full w-full select-none object-fill"
       />
 
@@ -247,8 +247,9 @@ export default function DigilearnCertificate({
             </h3>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
               Sertifikat dari simulasi gratis 15 soal hanya bersifat preview dan
-              tidak dapat dicetak/diunduh. Daftar paket resmi PT. Digilearn
-              Technology Indonesia (<strong>Rp 89.999</strong>) untuk membuka 140 soal +{" "}
+              tidak dapat dicetak/diunduh. Daftar paket TOEFL ITP Prediction
+              PT. Digilearn Technology Indonesia (<strong>Rp 89.999</strong>) untuk
+              membuka 140 soal +{" "}
               <strong>2x kesempatan ujian</strong> (diambil nilai tertinggi).
             </p>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2">

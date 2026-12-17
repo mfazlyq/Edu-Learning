@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
 
@@ -12,6 +13,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showForgotHelp, setShowForgotHelp] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,7 +44,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-md px-4 py-16 sm:px-6">
+    <div className="mx-auto max-w-md px-4 py-8 sm:px-6 sm:py-12">
       <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex items-center gap-2.5 text-brand-700">
           <Lock className="h-6 w-6" />
@@ -94,6 +96,39 @@ export default function LoginPage() {
           >
             {loading ? "Memverifikasi..." : "Masuk"}
           </button>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+            <button
+              type="button"
+              onClick={() => setShowForgotHelp((prev) => !prev)}
+              className="font-semibold text-slate-600 underline hover:text-brand-700"
+            >
+              Lupa kata sandi?
+            </button>
+            <Link
+              href="/daftar?serviceType=TOEFL_PREDICTION"
+              className="font-semibold text-brand-700 hover:underline"
+            >
+              Belum punya akun? Daftar
+            </Link>
+          </div>
+
+          {showForgotHelp && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-950">
+              Untuk reset kata sandi akun portal, silakan hubungi Admin melalui
+              tombol <strong>Chat Admin / WhatsApp</strong> dengan menyertakan
+              alamat email dan kode pendaftaran Anda. Jika hanya ingin mengecek
+              status atau mengikuti tes TOEFL menggunakan kode pendaftaran, Anda
+              juga dapat membuka{" "}
+              <Link
+                href="/cek-pendaftaran"
+                className="font-semibold underline hover:text-brand-800"
+              >
+                Cek Status Pendaftaran
+              </Link>
+              .
+            </div>
+          )}
         </form>
 
         {SHOW_DEV_HINT && (

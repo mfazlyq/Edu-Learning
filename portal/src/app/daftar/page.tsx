@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveFeatureFlags } from "@/lib/features";
@@ -8,11 +9,19 @@ import {
 } from "@/lib/constants";
 import { MessageCircle } from "lucide-react";
 import RegistrationFormClient from "@/components/RegistrationFormClient";
+import PaymentFlowAndSlaSection from "@/components/PaymentFlowAndSlaSection";
 import FeatureUnavailableView, {
   AdminPreviewBanner,
 } from "@/components/FeatureUnavailableView";
+import { SITE_PROFILE } from "@/lib/site-profile";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Daftar TOEFL Prediction Test | Digilearn",
+  description:
+    "Formulir pendaftaran TOEFL ITP Prediction Test Rp89.999 (2x kesempatan ujian + E-Book 5 bab) oleh PT. Digilearn Technology Indonesia via Transfer BCA dan QRIS.",
+};
 
 export default async function DaftarPage({
   searchParams,
@@ -63,7 +72,8 @@ export default async function DaftarPage({
     bankName: setting?.bankName || "BCA",
     bankAccountNumber: setting?.bankAccountNumber || "0000000000",
     bankAccountName:
-      setting?.bankAccountName || "PT. Digilearn Technology Indonesia",
+      setting?.bankAccountName?.trim() ||
+      SITE_PROFILE.placeholders.bankAccountOwner,
     qrisLabel: setting?.qrisLabel || "QRIS PT. Digilearn Technology Indonesia",
     qrisPayload: setting?.qrisPayload || null,
     whatsappNumber,
@@ -117,6 +127,16 @@ export default async function DaftarPage({
             <MessageCircle className="h-4 w-4" />
             Daftar via WhatsApp Admin
           </a>
+        </div>
+
+        <div className="mb-6">
+          <PaymentFlowAndSlaSection
+            bankName={paymentInfo.bankName}
+            bankAccountNumber={paymentInfo.bankAccountNumber}
+            bankAccountName={paymentInfo.bankAccountName}
+            priceAmount={TOEFL_PRICE_DEFAULT}
+            compact
+          />
         </div>
 
         <RegistrationFormClient
