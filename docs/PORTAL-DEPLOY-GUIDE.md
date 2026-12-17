@@ -66,15 +66,21 @@ PORTAL_TOEFL_AUDIO_DIR=./portal-secrets/toefl-audio
    ```
 4. Jalankan migrasi Prisma ke database produksi:
    ```bash
-   docker exec -it digilearn-portal-web npx prisma migrate deploy
+   docker compose --env-file .env.portal -f docker-compose.portal.yml --profile tools run --rm portal-migrate npx prisma migrate deploy
    ```
 
 ---
 
 ## 5. Buat Akun Admin Pertama & Pengaturan Awal
-Buat akun admin langsung di PostgreSQL dengan hash `bcryptjs` (jangan pernah menjalankan `prisma/seed.ts` di produksi):
-- Login di `https://domainanda.id/login`.
-- Masuk ke `https://domainanda.id/admin` -> isi:
+Buat akun admin langsung ke PostgreSQL produksi memakai skrip `create-admin.ts` (jangan menjalankan `prisma/seed.ts` di produksi):
+```bash
+docker compose --env-file .env.portal -f docker-compose.portal.yml --profile tools run --rm \
+  -e ADMIN_EMAIL="emailadmin@digilearn.id" \
+  -e ADMIN_PASSWORD="<PASSWORD_ADMIN_MIN_12_KARAKTER>" \
+  portal-migrate npx tsx prisma/create-admin.ts
+```
+- Login di `https://digilearn.id/login`.
+- Masuk ke `https://digilearn.id/admin` -> isi:
   - **WhatsApp Admin** (`628...`), **Bank BCA**, **Nama Pemilik Rekening**, dan **String QRIS** (bila Merchant BCA sudah terbit).
   - Pastikan saklar **Visibilitas Menu Website** mengaktifkan **TOEFL Prediction**, dan menonaktifkan menu lain yang masih dikembangkan.
 

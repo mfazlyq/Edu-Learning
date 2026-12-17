@@ -47,6 +47,23 @@ services:
     networks:
       - portal_internal
 
+  portal-migrate:
+    build:
+      context: ../portal
+      dockerfile: Dockerfile
+      target: builder
+    profiles: ["tools"]
+    depends_on:
+      portal-postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Wajib diisi role PostgreSQL}
+      ADMIN_NAME: ${ADMIN_NAME:-Administrator PT. Digilearn Technology}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    networks:
+      - portal_internal
+
 volumes:
   portal_pgdata:
 
