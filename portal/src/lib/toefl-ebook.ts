@@ -47,7 +47,7 @@ export const TOEFL_EBOOK_META = {
   title: "Panduan Strategi & Materi Inti TOEFL ITP® Prediction",
   subtitle:
     "E-Book Eksklusif Peserta — Level 1 Complete Mastery (Listening, Structure & Reading)",
-  edition: "Edisi 2026 · Kurikulum 140 Soal (115 Menit)",
+  edition: "Edisi 2026 · Kurikulum 140 Soal (130 Menit)",
   publisher: "PT. Digilearn Technology Indonesia",
   trademarkNote:
     "Materi ini disusun secara orisinal oleh PT. Digilearn Technology Indonesia sebagai panduan belajar persiapan simulasi English Proficiency / TOEFL ITP® Prediction Test. TOEFL® dan TOEFL ITP® adalah merek dagang terdaftar milik ETS®.",
@@ -64,7 +64,7 @@ export const TOEFL_EBOOK_CHAPTERS: EbookChapter[] = [
     isPublicPreview: true,
     objectives: [
       "Menguasai proporsi 3 seksi utama: Listening (50), Structure & Written Expression (40), dan Reading (50).",
-      "Mengatur ritme waktu 115 menit agar tidak kehabisan waktu di bacaan terakhir.",
+      "Mengatur ritme waktu 130 menit (2 jam 10 menit) agar tidak kehabisan waktu di bacaan terakhir.",
       "Menggunakan hasil Tes ke-1 untuk memetakan seksi terlemah menuju skor puncak di Tes ke-2.",
     ],
     concepts: [
@@ -73,9 +73,9 @@ export const TOEFL_EBOOK_CHAPTERS: EbookChapter[] = [
         summary:
           "Berbeda dari tes berbasis esai, TOEFL ITP® Prediction Level 1 menguji ketepatan memahami bahasa Inggris akademik secara cepat melalui 3 seksi berurutan:",
         bullets: [
-          "Section 1 — Listening Comprehension (50 soal | ±35 menit): Part A (30 dialog pendek), Part B (2 dialog panjang), Part C (3 kuliah/monolog akademik).",
-          "Section 2 — Structure & Written Expression (40 soal | 25 menit): Part A melengkapi kalimat (nomor 1–15) dan Part B mencari kata/frasa yang salah (nomor 16–40). Rata-rata ideal: 35 detik per soal.",
-          "Section 3 — Reading Comprehension (50 soal | 55 menit): 5 teks akademik masing-masing ~10 soal. Alokasikan maksimal 10–11 menit per teks.",
+          "Section 1 — Listening Comprehension (50 soal | 40 menit): Part A (30 dialog pendek), Part B (2 dialog panjang), Part C (3 kuliah/monolog akademik).",
+          "Section 2 — Structure & Written Expression (40 soal | 30 menit): Part A melengkapi kalimat (nomor 1–15) dan Part B mencari kata/frasa yang salah (nomor 16–40). Rata-rata ideal: 45 detik per soal.",
+          "Section 3 — Reading Comprehension (50 soal | 60 menit): 5 teks akademik masing-masing ~10 soal. Alokasikan maksimal 11–12 menit per teks.",
           "Tidak ada pengurangan nilai untuk jawaban salah: pastikan seluruh 140 nomor terisi sebelum menekan tombol selesai atau sebelum timer habis.",
         ],
       },

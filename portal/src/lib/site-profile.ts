@@ -31,41 +31,34 @@ export const SITE_PROFILE = {
     legalEntityNumbers: "",
     picName: "",
   },
-  // Placeholder data bisnis yang belum diisi pemilik usaha — jangan dikarang.
+  // Konfigurasi profil bisnis & kebijakan layanan
   placeholders: {
-    officialDomainEmail:
-      "[ISI: email resmi domain @digilearn.id, mis. halo@digilearn.id]",
-    bankAccountOwner:
-      "[ISI: nama pemilik rekening BCA sesuai buku tabungan]",
-    paymentSlaHours:
-      "[ISI: SLA verifikasi pembayaran maksimal, mis. maksimal ... jam]",
+    officialDomainEmail: "digilearntechnology@gmail.com",
+    bankAccountOwner: "Muhammad Fazly Qusyairy",
+    paymentSlaHours: "maksimal 1×24 jam (rata-rata diverifikasi dalam 15–60 menit)",
     adminServiceHours: "Setiap hari, 24 jam (Senin–Minggu)",
-    tokenDeliveryChannel:
-      "[ISI: kanal pengiriman token, mis. WhatsApp & Email terdaftar / menu Cek Pendaftaran]",
-    examStartTiming:
-      "[ISI: kapan peserta dapat mulai ujian setelah disetujui admin]",
+    tokenDeliveryChannel: "WhatsApp Admin & halaman Cek Pendaftaran",
+    examStartTiming: "segera setelah status pembayaran disetujui Admin",
     attemptGapPolicy:
-      "[ISI: jeda minimal antara percobaan ke-1 dan ke-2, jika ada]",
+      "Tidak ada jeda wajib (dapat langsung mengerjakan percobaan ke-2 setelah selesai atau sesuai jadwal Anda)",
     tokenExpiryPolicy:
-      "[ISI: masa berlaku token akses ujian sejak diaktifkan admin]",
+      "Berlaku hingga kuota 2x kesempatan ujian selesai digunakan",
     sectionDurationDetail:
-      "[ISI: batas waktu resmi per seksi jika ditetapkan terpisah di luar timer total 115 menit]",
+      "Listening 40 menit, Structure 30 menit, Reading 60 menit (total 130 menit / 2 jam 10 menit)",
     certificateTurnaround:
       "Langsung terbit secara real-time setelah ujian selesai (siap cetak/unduh PDF)",
     certificateValidity:
       "1 tahun sejak tanggal terbit (penggunaan bergantung pada kebijakan instansi tujuan)",
     deviceMinimums:
-      "[ISI: spesifikasi minimum perangkat, versi browser, dan kecepatan internet yang disarankan]",
+      "Laptop/PC atau Smartphone dengan browser versi terbaru (Chrome, Edge, atau Safari), koneksi internet stabil minimal 2 Mbps, dan headset/speaker yang jelas untuk seksi Listening.",
     refundReschedulePolicy:
-      "[ISI: kebijakan refund, reschedule, dan penanganan gangguan teknis saat ujian berlangsung]",
+      "Pembayaran yang telah diverifikasi tidak dapat di-refund kecuali terdapat gangguan sistem dari pihak penyelenggara. Reschedule atau reset sesi akibat kendala teknis mendadak dapat dibantu maksimal 1x melalui konfirmasi WhatsApp Admin.",
     dataRetentionPolicy:
-      "[ISI: lama masa penyimpanan/retensi data peserta dan kontak pengelola privasi]",
-    sampleCertificateFile:
-      "[ISI: file gambar/PDF contoh sertifikat dengan nama, nomor, dan skor yang disamarkan]",
-    socialInstagram: "[ISI: URL akun Instagram resmi PT. Digilearn Technology Indonesia]",
-    socialTiktok: "[ISI: URL akun TikTok resmi PT. Digilearn Technology Indonesia]",
-    promoEndDate:
-      "[ISI: tanggal akhir promo jika suatu saat promo harga coret diaktifkan]",
+      "Data pendaftaran dan hasil ujian disimpan selama portal aktif untuk keperluan verifikasi keaslian sertifikat, dan dapat diajukan pembaruan atau penghapusan melalui kontak Admin.",
+    sampleCertificateFile: "/images/sample-certificate-masked.jpg",
+    socialInstagram: "",
+    socialTiktok: "",
+    promoEndDate: "",
   },
   contact: {
     officialDomainEmail:
@@ -75,8 +68,9 @@ export const SITE_PROFILE = {
     tiktokUrl: process.env.NEXT_PUBLIC_TIKTOK_URL?.trim() || "",
   },
   sampleCertificate: {
-    // Isi dengan path gambar di /images/... jika gambar contoh sertifikat yang disamarkan sudah tersedia.
-    imagePath: process.env.NEXT_PUBLIC_SAMPLE_CERT_IMAGE?.trim() || "",
+    imagePath:
+      process.env.NEXT_PUBLIC_SAMPLE_CERT_IMAGE?.trim() ||
+      "/images/sample-certificate-masked.jpg",
   },
   // Hanya tampilkan testimoni nyata bila data terisi; jangan pernah mengisi testimoni fiktif.
   testimonials: [] as TestimonialItem[],
@@ -100,31 +94,32 @@ export const SITE_PROFILE = {
     {
       step: "04",
       title: "Verifikasi Manual Admin",
-      desc: "Admin memverifikasi pembayaran maksimal [ISI: SLA verifikasi pembayaran] (layanan admin aktif setiap hari 24 jam).",
+      desc: "Admin memverifikasi pembayaran maksimal 1×24 jam (rata-rata 15–60 menit; layanan aktif 24 jam setiap hari).",
     },
     {
       step: "05",
       title: "Terima Akses & Mulai Ujian",
-      desc: "Setelah status lunas, token akses dikonfirmasi melalui [ISI: email/WhatsApp] dan tes dapat dimulai [ISI: kapan peserta dapat mulai tes].",
+      desc: "Token akses dikonfirmasi melalui WhatsApp Admin & halaman Cek Pendaftaran, lalu tes dapat langsung dimulai.",
     },
   ],
-  // Detail terverifikasi dari portal/data/toefl-exams.json & portal/src/lib/constants.ts
+  // Detail terverifikasi dari paket soal + standar durasi 3 seksi (2 jam 10 menit)
   toeflSpecs: [
     {
       label: "Section 1 — Listening Comprehension",
-      value: "50 Soal · [ISI: durasi khusus seksi Listening]",
+      value: "50 Soal · 40 Menit",
     },
     {
       label: "Section 2 — Structure & Written Expression",
-      value: "40 Soal · [ISI: durasi khusus seksi Structure]",
+      value: "40 Soal · 30 Menit",
     },
     {
       label: "Section 3 — Reading Comprehension",
-      value: "50 Soal · [ISI: durasi khusus seksi Reading]",
+      value: "50 Soal · 60 Menit",
     },
     {
-      label: "Total Soal & Timer Portal (Paket Final Test)",
-      value: "140 Soal · Timer Portal 115 Menit (Simulasi Gratis: 15 Soal · 20 Menit)",
+      label: "Total Soal & Durasi (Paket Final Test)",
+      value:
+        "140 Soal · Total 130 Menit / 2 Jam 10 Menit (Simulasi Gratis: 15 Soal · 20 Menit)",
     },
     {
       label: "Rentang Skor & Konversi",
@@ -139,7 +134,7 @@ export const SITE_PROFILE = {
     {
       label: "Jeda & Kedaluwarsa Token",
       value:
-        "Jeda antarpercobaan: [ISI: jeda antarpercobaan] · Masa berlaku token: [ISI: kedaluwarsa token]",
+        "Jeda antarpercobaan: Tidak ada jeda wajib (bisa langsung uji coba ke-2) · Masa berlaku token: Hingga kuota 2x kesempatan selesai digunakan",
     },
     {
       label: "Terbit & Masa Berlaku Sertifikat",
@@ -154,7 +149,7 @@ export const TOEFL_FAQS: ToeflFaqItem[] = [
     id: "jumlah-soal-durasi",
     question: "Berapa jumlah soal dan durasi tiap seksi di TOEFL Prediction?",
     answer:
-      "Paket Final Test berbayar berisi 140 soal yang terdiri dari Listening Comprehension (50 soal), Structure & Written Expression (40 soal), dan Reading Comprehension (50 soal) dengan timer total portal 115 menit ([ISI: rincian durasi terpisah per seksi jika diberlakukan]). Tersedia juga Simulasi Gratis berisi 15 soal preview dengan durasi 20 menit.",
+      "Paket Final Test berbayar berisi 140 soal dengan total durasi 130 menit (2 jam 10 menit): Listening Comprehension 50 soal (40 menit), Structure & Written Expression 40 soal (30 menit), dan Reading Comprehension 50 soal (60 menit). Tersedia juga Simulasi Gratis berisi 15 soal preview dengan durasi 20 menit.",
   },
   {
     id: "rentang-skor-konversi",
@@ -167,7 +162,7 @@ export const TOEFL_FAQS: ToeflFaqItem[] = [
     question:
       "Bagaimana aturan 2x kesempatan ujian, jeda percobaan, dan masa berlaku token?",
     answer:
-      "Setiap pendaftaran berbayar yang disetujui Admin mendapat kuota 2x kesempatan mengerjakan paket soal yang sama, dan sistem otomatis mengambil skor total tertinggi untuk sertifikat PDF Anda. Kebijakan jeda antarpercobaan: [ISI: jeda antarpercobaan]. Masa berlaku token akses ujian: [ISI: kedaluwarsa token].",
+      "Setiap pendaftaran berbayar yang disetujui Admin mendapat kuota 2x kesempatan mengerjakan paket soal yang sama, dan sistem otomatis mengambil skor total tertinggi untuk sertifikat PDF Anda. Tidak ada jeda wajib antara percobaan ke-1 dan ke-2, dan token aktif digunakan hingga kuota 2x kesempatan selesai dipakai.",
   },
   {
     id: "terbit-dan-berlaku-sertifikat",
@@ -180,20 +175,20 @@ export const TOEFL_FAQS: ToeflFaqItem[] = [
     id: "syarat-perangkat",
     question: "Apa syarat perangkat untuk mengikuti ujian online ini?",
     answer:
-      "Anda memerlukan perangkat laptop/PC atau smartphone dengan browser modern, koneksi internet stabil, serta headset/earphone atau speaker yang jelas untuk seksi Listening. Syarat minimum perangkat & koneksi: [ISI: syarat minimum perangkat, browser, dan kecepatan internet].",
+      "Gunakan laptop/PC atau smartphone dengan browser versi terbaru (Chrome, Edge, atau Safari), koneksi internet stabil minimal 2 Mbps, serta headset/earphone atau speaker yang jelas untuk seksi Listening.",
   },
   {
     id: "pembayaran-dan-aktivasi",
     question: "Bagaimana alur pembayaran manual dan berapa lama admin memverifikasi?",
     answer:
-      "Alurnya: Daftar di /daftar → Transfer Rp 89.999 via BCA atau QRIS → Upload/kirim bukti pembayaran → Verifikasi admin maksimal [ISI: SLA jam verifikasi] (layanan admin aktif 24 jam setiap hari) → Token dikirim/diaktifkan melalui [ISI: email/WhatsApp] → Tes dapat dimulai [ISI: kapan tes bisa dimulai].",
+      "Alurnya: Daftar di /daftar → Transfer Rp 89.999 via BCA atau QRIS → Upload/kirim bukti pembayaran → Verifikasi admin maksimal 1×24 jam (rata-rata 15–60 menit; layanan admin aktif 24 jam setiap hari) → Token dikonfirmasi lewat WhatsApp Admin & halaman Cek Pendaftaran → Tes dapat segera dimulai setelah status disetujui.",
   },
   {
     id: "refund-reschedule-teknis",
     question:
       "Bagaimana kebijakan refund, reschedule, atau jika terjadi gangguan teknis saat tes?",
     answer:
-      "Kebijakan pengembalian dana (refund), penjadwalan ulang (reschedule), dan penanganan gangguan teknis saat ujian: [ISI: kebijakan refund, reschedule, dan gangguan teknis]. Anda dapat menghubungi WhatsApp Admin jika mengalami kendala akses.",
+      "Pembayaran yang telah diverifikasi tidak dapat di-refund kecuali terdapat gangguan sistem dari pihak penyelenggara. Apabila terjadi kendala teknis atau gangguan jaringan mendadak saat tes berlangsung, peserta dapat menghubungi WhatsApp Admin untuk bantuan reschedule atau reset sesi (maksimal 1x).",
   },
   {
     id: "cpns-bumn-beasiswa",

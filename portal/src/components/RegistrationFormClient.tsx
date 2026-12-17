@@ -9,7 +9,6 @@ import {
   formatRupiah,
 } from "@/lib/constants";
 import { CheckCircle2, KeyRound, ShieldAlert } from "lucide-react";
-import NonEtsDisclaimer from "@/components/NonEtsDisclaimer";
 import PaymentInstructionCard, {
   type PublicPaymentInfo,
 } from "@/components/PaymentInstructionCard";
@@ -582,8 +581,6 @@ export default function RegistrationFormClient({
           </span>
         </label>
       </div>
-
-      <NonEtsDisclaimer compact />
 
       <button
         type="submit"

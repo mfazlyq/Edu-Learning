@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Scale } from "lucide-react";
 import { SITE_PROFILE } from "@/lib/site-profile";
-import NonEtsDisclaimer from "@/components/NonEtsDisclaimer";
 
 export const metadata: Metadata = {
   title: "Syarat & Ketentuan | PT. Digilearn Technology Indonesia",
@@ -25,8 +24,6 @@ export default function SyaratKetentuanPage() {
           Berlaku untuk seluruh layanan di portal digilearn.id yang dikelola
           oleh {SITE_PROFILE.brandName}.
         </p>
-
-        <NonEtsDisclaimer className="mt-5" />
 
         <div className="mt-6 space-y-6 text-sm leading-relaxed text-slate-700">
           <section>

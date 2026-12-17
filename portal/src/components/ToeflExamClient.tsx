@@ -21,7 +21,6 @@ import {
   Volume2,
 } from "lucide-react";
 import DigilearnCertificate from "@/components/DigilearnCertificate";
-import NonEtsDisclaimer from "@/components/NonEtsDisclaimer";
 import PaymentFlowAndSlaSection from "@/components/PaymentFlowAndSlaSection";
 import ToeflDetailsAndFaqSection from "@/components/ToeflDetailsAndFaqSection";
 import ToeflSampleAndTestimonials from "@/components/ToeflSampleAndTestimonials";
@@ -165,7 +164,7 @@ export default function ToeflPage({ paymentSummary }: ToeflExamClientProps = {})
   const [accessState, setAccessState] = useState<AccessCheckState | null>(null);
 
   const [started, setStarted] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(115 * 60);
+  const [secondsLeft, setSecondsLeft] = useState(130 * 60);
   const [expiresAtMs, setExpiresAtMs] = useState<number | null>(null);
   const [restoredDraftNotice, setRestoredDraftNotice] = useState(false);
   const autoSubmittedRef = useRef(false);
@@ -727,7 +726,6 @@ export default function ToeflPage({ paymentSummary }: ToeflExamClientProps = {})
             Simulasi 15 soal gratis tersedia sebagai preview (skor &amp;
             sertifikat terkunci).
           </p>
-          <NonEtsDisclaimer compact className="mt-4" />
         </div>
 
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -1062,13 +1060,13 @@ export default function ToeflPage({ paymentSummary }: ToeflExamClientProps = {})
                         type="button"
                         disabled={loadingPack || questions.length === 0}
                         onClick={() =>
-                          beginExamSession(activePack?.durationMinutes || 115)
+                          beginExamSession(activePack?.durationMinutes || 130)
                         }
                         className="rounded-xl bg-brand-600 px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-brand-700 disabled:opacity-60"
                       >
                         Mulai Kesempatan ke-{(accessState.attemptsUsed ?? 0) + 1}{" "}
                         ({questions.length} Soal ·{" "}
-                        {activePack?.durationMinutes || 115} Menit)
+                        {activePack?.durationMinutes || 130} Menit)
                       </button>
                     ) : (
                       <p className="rounded-lg bg-white p-3 text-xs font-semibold text-slate-700">

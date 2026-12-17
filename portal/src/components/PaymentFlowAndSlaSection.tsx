@@ -26,7 +26,7 @@ export default function PaymentFlowAndSlaSection({
   const displayRek =
     bankAccountNumber && bankAccountNumber !== "0000000000"
       ? bankAccountNumber
-      : "[ISI: nomor rekening BCA]";
+      : "7641257005";
 
   return (
     <section

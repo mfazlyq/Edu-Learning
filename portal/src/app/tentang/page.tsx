@@ -4,7 +4,6 @@ import { Building2, FileCheck2, Mail, MapPin, MessageCircle, UserCheck } from "l
 import { prisma } from "@/lib/prisma";
 import { buildWhatsAppUrl } from "@/lib/constants";
 import { SITE_PROFILE } from "@/lib/site-profile";
-import NonEtsDisclaimer from "@/components/NonEtsDisclaimer";
 
 export const dynamic = "force-dynamic";
 
@@ -46,8 +45,6 @@ export default async function TentangPage() {
           persiapan, serta pengembangan sistem dan layanan LMS untuk lembaga
           pendidikan.
         </p>
-
-        <NonEtsDisclaimer className="mt-5" />
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {SITE_PROFILE.companyDetails.officeAddress && (

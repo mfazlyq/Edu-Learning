@@ -9,7 +9,6 @@ import {
 } from "@/lib/constants";
 import { resolveFeatureFlags } from "@/lib/features";
 import { SITE_PROFILE } from "@/lib/site-profile";
-import NonEtsDisclaimer from "@/components/NonEtsDisclaimer";
 import {
   RotatingPillarText,
   ScrollReveal,
@@ -198,7 +197,6 @@ export default async function HomePage() {
                     <strong>2x kesempatan mengerjakan</strong>, serta
                     sertifikat digital ber-token kriptografi.
                   </p>
-                  <NonEtsDisclaimer compact className="mt-4 max-w-2xl" />
                 </>
               ) : (
                 <>
@@ -212,9 +210,6 @@ export default async function HomePage() {
                     <strong>TOEFL ITP® Prediction Test</strong>{" "}
                     {SITE_PROFILE.targetAudienceLine}
                   </p>
-                  {features.enableToefl && (
-                    <NonEtsDisclaimer compact className="mt-4 max-w-2xl" />
-                  )}
                 </>
               )}
 
@@ -647,10 +642,6 @@ export default async function HomePage() {
                       Pembayaran QRIS / Transfer BCA
                     </span>
                   </div>
-                  <p className="mt-4 max-w-2xl rounded-xl border border-amber-300/30 bg-amber-400/10 px-3.5 py-2.5 text-xs leading-relaxed text-amber-100">
-                    <strong>Disclaimer (Non-ETS):</strong>{" "}
-                    {SITE_PROFILE.nonEtsDisclaimerText}
-                  </p>
                 </div>
 
                 <div className="flex flex-col gap-3 lg:col-span-4 lg:items-end">

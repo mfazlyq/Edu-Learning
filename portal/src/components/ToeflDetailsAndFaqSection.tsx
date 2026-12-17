@@ -45,20 +45,14 @@ export default function ToeflDetailsAndFaqSection() {
           <div className="flex items-start gap-2">
             <BookOpen className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
             <p>
-              <strong>Syarat Perangkat &amp; Audio:</strong> Browser modern
-              (desktop/mobile), internet stabil, serta headset/speaker untuk
-              Listening.{" "}
-              <span className="text-amber-800">
-                {SITE_PROFILE.placeholders.deviceMinimums}
-              </span>
+              <strong>Syarat Perangkat &amp; Audio:</strong>{" "}
+              {SITE_PROFILE.placeholders.deviceMinimums}
             </p>
           </div>
           <div>
             <p>
               <strong>Kebijakan Refund, Reschedule &amp; Gangguan Teknis:</strong>{" "}
-              <span className="text-amber-800">
-                {SITE_PROFILE.placeholders.refundReschedulePolicy}
-              </span>
+              {SITE_PROFILE.placeholders.refundReschedulePolicy}
             </p>
           </div>
         </div>
