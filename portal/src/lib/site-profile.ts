@@ -83,13 +83,13 @@ export const SITE_PROFILE = {
     },
     {
       step: "02",
-      title: "Transfer BCA atau QRIS",
-      desc: "Lakukan pembayaran Rp 89.999 ke rekening BCA / QRIS yang tertera pada instruksi pembayaran.",
+      title: "Transfer Bank BCA / Admin",
+      desc: "Lakukan pembayaran Rp 89.999 melalui Transfer Bank BCA sesuai nomor rekening tujuan (QRIS BCA dalam proses pengajuan).",
     },
     {
       step: "03",
-      title: "Upload / Kirim Bukti Bayar",
-      desc: "Kirim bukti transfer melalui halaman Cek Pendaftaran atau konfirmasi langsung ke WhatsApp Admin.",
+      title: "Lampirkan Bukti Transfer",
+      desc: "Kirim bukti transfer melalui WhatsApp Admin (atau catat referensi bayar di halaman Cek Pendaftaran).",
     },
     {
       step: "04",
@@ -181,7 +181,7 @@ export const TOEFL_FAQS: ToeflFaqItem[] = [
     id: "pembayaran-dan-aktivasi",
     question: "Bagaimana alur pembayaran manual dan berapa lama admin memverifikasi?",
     answer:
-      "Alurnya: Daftar di /daftar → Transfer Rp 89.999 via BCA atau QRIS → Upload/kirim bukti pembayaran → Verifikasi admin maksimal 1×24 jam (rata-rata 15–60 menit; layanan admin aktif 24 jam setiap hari) → Token dikonfirmasi lewat WhatsApp Admin & halaman Cek Pendaftaran → Tes dapat segera dimulai setelah status disetujui.",
+      "Alurnya: Daftar di /daftar (atau langsung via WhatsApp Admin) → Transfer Rp 89.999 ke rekening BCA (catatan: QRIS BCA masih dalam proses pengajuan merchant) → Lampirkan bukti transfer ke WhatsApp Admin → Verifikasi admin maksimal 1×24 jam (rata-rata 15–60 menit; layanan admin aktif 24 jam setiap hari) → Token dikonfirmasi lewat WhatsApp Admin & halaman Cek Pendaftaran → Tes dapat segera dimulai setelah status disetujui.",
   },
   {
     id: "refund-reschedule-teknis",

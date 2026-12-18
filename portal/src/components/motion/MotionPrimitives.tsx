@@ -287,7 +287,7 @@ const CAPABILITIES_TOEFL = [
   "2x Kesempatan & Ambil Nilai Tertinggi",
   "Sertifikat PDF PT. Digilearn",
   "Verifikasi Sertifikat Token Kriptografi",
-  "Pembayaran Praktis QRIS & Transfer BCA",
+  "Pembayaran Transfer BCA & Konfirmasi Admin",
   "Konversi Skor Standar Otomatis",
 ];
 

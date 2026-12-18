@@ -639,7 +639,7 @@ export default async function HomePage() {
                       Bonus: E-Book 5 Bab (PDF)
                     </span>
                     <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
-                      Pembayaran QRIS / Transfer BCA
+                      Pembayaran Transfer BCA (QRIS dalam proses)
                     </span>
                   </div>
                 </div>

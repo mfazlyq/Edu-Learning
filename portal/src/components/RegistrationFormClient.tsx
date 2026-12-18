@@ -512,8 +512,17 @@ export default function RegistrationFormClient({
                   Transfer Bank ({paymentInfo.bankName} -{" "}
                   {paymentInfo.bankAccountNumber})
                 </option>
-                <option value="QRIS">QRIS ({paymentInfo.qrisLabel})</option>
+                {Boolean(paymentInfo.qrisPayload?.trim()) && (
+                  <option value="QRIS">QRIS ({paymentInfo.qrisLabel})</option>
+                )}
               </select>
+              {!paymentInfo.qrisPayload?.trim() && (
+                <p className="mt-1.5 text-[11px] leading-relaxed text-amber-800">
+                  Info: QRIS BCA masih dalam proses pengajuan merchant. Saat
+                  ini pembayaran dilakukan via Transfer Bank atau langsung
+                  melalui Admin dengan melampirkan bukti transfer.
+                </p>
+              )}
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700">

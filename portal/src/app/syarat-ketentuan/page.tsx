@@ -58,10 +58,12 @@ export default function SyaratKetentuanPage() {
               3. Pendaftaran, Pembayaran Manual &amp; Verifikasi Admin
             </h2>
             <p className="mt-1.5">
-              Pendaftaran paket berbayar (Rp 89.999) diproses melalui transfer
-              bank BCA atau QRIS yang tercantum pada instruksi pembayaran.
-              Verifikasi bukti bayar dilakukan secara manual oleh Admin dengan
-              SLA {SITE_PROFILE.placeholders.paymentSlaHours} pada jam layanan{" "}
+              Pendaftaran paket berbayar (Rp 89.999) untuk sementara diproses
+              melalui transfer bank BCA atau langsung melalui WhatsApp Admin
+              dengan melampirkan bukti transfer (pembayaran QRIS BCA masih dalam
+              proses pengajuan merchant). Verifikasi bukti bayar dilakukan
+              secara manual oleh Admin dengan SLA{" "}
+              {SITE_PROFILE.placeholders.paymentSlaHours} pada jam layanan{" "}
               {SITE_PROFILE.placeholders.adminServiceHours}. Token akses
               dikirimkan melalui {SITE_PROFILE.placeholders.tokenDeliveryChannel}{" "}
               dan tes dapat dimulai {SITE_PROFILE.placeholders.examStartTiming}.

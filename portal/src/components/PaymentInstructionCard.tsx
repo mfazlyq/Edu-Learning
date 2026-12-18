@@ -44,11 +44,13 @@ export default function PaymentInstructionCard({
 
   const waUrl = buildWhatsAppUrl(paymentInfo.whatsappNumber, waMessage);
   const hasRealQris = Boolean(paymentInfo.qrisPayload?.trim());
-  const qrSourceText = hasRealQris
-    ? paymentInfo.qrisPayload!.trim()
-    : waUrl;
+  const qrSourceText = hasRealQris ? paymentInfo.qrisPayload!.trim() : "";
 
   useEffect(() => {
+    if (!qrSourceText) {
+      setQrDataUrl("");
+      return;
+    }
     let active = true;
     QRCode.toDataURL(qrSourceText, {
       width: 240,
@@ -168,31 +170,61 @@ export default function PaymentInstructionCard({
           </a>
         </div>
 
-        {/* QR Code Pembayaran (QRIS Merchant / QR WhatsApp Admin) */}
+        {/* QRIS Merchant / Pemberitahuan Status QRIS */}
         <div className="flex flex-col items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-center">
           <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-700">
             <QrCode className="h-4 w-4" />
-            {hasRealQris ? `QRIS — ${paymentInfo.qrisLabel}` : "QR Pembayaran & Konfirmasi"}
+            {hasRealQris
+              ? `QRIS — ${paymentInfo.qrisLabel}`
+              : "Status Pembayaran QRIS"}
           </div>
 
-          {qrDataUrl ? (
-            <div className="my-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={qrDataUrl}
-                alt={hasRealQris ? paymentInfo.qrisLabel : "QR WhatsApp Admin"}
-                className="h-40 w-40 object-contain"
-              />
-            </div>
-          ) : (
-            <div className="my-4 h-40 w-40 animate-pulse rounded-xl bg-slate-100" />
-          )}
+          {hasRealQris ? (
+            <>
+              {qrDataUrl ? (
+                <div className="my-2 rounded-xl border border-slate-200 bg-white p-2 shadow-sm">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={qrDataUrl}
+                    alt={paymentInfo.qrisLabel}
+                    className="h-40 w-40 object-contain"
+                  />
+                </div>
+              ) : (
+                <div className="my-4 h-40 w-40 animate-pulse rounded-xl bg-slate-100" />
+              )}
 
-          <p className="text-[11px] leading-relaxed text-slate-600">
-            {hasRealQris
-              ? `Scan kode QRIS di atas melalui e-wallet / mobile banking (${paymentInfo.qrisLabel}), lalu kirim bukti bayar ke WhatsApp Admin.`
-              : "Scan QR di atas untuk langsung terhubung ke WhatsApp Admin (atau Admin dapat mengisi string QRIS Merchant di menu Pengaturan Admin)."}
-          </p>
+              <p className="text-[11px] leading-relaxed text-slate-600">
+                Scan kode QRIS di atas melalui e-wallet / mobile banking (
+                {paymentInfo.qrisLabel}), lalu kirim bukti bayar ke WhatsApp
+                Admin.
+              </p>
+            </>
+          ) : (
+            <div className="my-auto flex flex-col items-center justify-center py-4">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-left text-xs leading-relaxed text-amber-950">
+                <p className="font-bold text-amber-900">
+                  QRIS BCA Masih Dalam Proses Pengajuan
+                </p>
+                <p className="mt-1.5">
+                  Pembayaran QRIS merchant saat ini belum tersedia. Untuk
+                  sementara, silakan melakukan pembayaran melalui{" "}
+                  <strong>Transfer Bank ({paymentInfo.bankName})</strong> di
+                  samping, atau daftar &amp; lampirkan bukti transfer langsung
+                  melalui <strong>WhatsApp Admin</strong>.
+                </p>
+              </div>
+              <a
+                href={waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-600 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Lampirkan Bukti Transfer via WhatsApp Admin
+              </a>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -48,8 +48,9 @@ export default function PaymentFlowAndSlaSection({
             Cara Bayar ({formatRupiah(priceAmount)}) &amp; Estimasi Aktivasi Token
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
-            Pembayaran diproses melalui transfer {bankName} atau QRIS dengan
-            verifikasi manual oleh Admin PT. Digilearn Technology Indonesia.
+            Pembayaran sementara diproses melalui Transfer Bank{" "}
+            {bankName} atau langsung melalui WhatsApp Admin dengan melampirkan
+            bukti transfer (QRIS BCA masih dalam proses pengajuan merchant).
           </p>
         </div>
         <div className="rounded-xl border border-blue-200 bg-white px-3.5 py-2.5 text-xs shadow-xs">

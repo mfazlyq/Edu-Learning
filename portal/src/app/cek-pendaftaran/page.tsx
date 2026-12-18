@@ -362,7 +362,9 @@ function CekPendaftaranContent() {
                     className="rounded-lg border border-blue-200 bg-white px-3 py-2 text-xs"
                   >
                     <option value="TRANSFER">Transfer Bank</option>
-                    <option value="QRIS">QRIS</option>
+                    {Boolean(paymentInfo?.qrisPayload?.trim()) && (
+                      <option value="QRIS">QRIS</option>
+                    )}
                   </select>
                   <input
                     type="text"

@@ -101,8 +101,8 @@ export default async function DaftarPage({
           </h1>
           <p className="mt-2 text-sm text-slate-600">
             {allowClasses
-              ? "Daftar kelas percobaan gratis, kelas reguler, request materi khusus, atau TOEFL ITP Prediction Test. Pembayaran diverifikasi manual via Transfer/QRIS & WhatsApp."
-              : "Daftar TOEFL ITP® Prediction Test bersertifikat PT. Digilearn Technology Indonesia (2x kesempatan ujian). Pembayaran diverifikasi admin via Transfer BCA / QRIS."}
+              ? "Daftar kelas percobaan gratis, kelas reguler, request materi khusus, atau TOEFL ITP Prediction Test. Pembayaran diverifikasi manual via Transfer Bank BCA & lampiran bukti transfer ke WhatsApp Admin (QRIS dalam proses pengajuan)."
+              : "Daftar TOEFL ITP® Prediction Test bersertifikat PT. Digilearn Technology Indonesia (2x kesempatan ujian). Pembayaran sementara melalui Transfer Bank BCA atau langsung lewat Admin dengan melampirkan bukti transfer (QRIS masih dalam proses pengajuan)."}
           </p>
         </div>
 
