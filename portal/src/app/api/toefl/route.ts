@@ -93,27 +93,36 @@ export async function GET(req: Request) {
       return NextResponse.json(
         {
           error:
-            "Sertifikat simulasi tidak ditemukan atau token verifikasi tidak valid.",
+            "Sertifikat simulasi tidak ditemukan atau kode sertifikat tidak valid.",
         },
         { status: 404 }
       );
     }
 
     const isAdmin = user?.role === "ADMIN";
+    const isHighEntropyCode = NEW_CERT_CODE_REGEX.test(attempt.certificateCode);
+    const hasProvidedToken = token.length > 0;
     const tokenMatches = verifyLookupToken(token, attempt.verificationHash);
-    const isLegacyCode =
-      !NEW_CERT_CODE_REGEX.test(attempt.certificateCode) ||
-      !attempt.verificationHash;
+    const isLegacyCode = !isHighEntropyCode || !attempt.verificationHash;
     const legacyEmailMatches =
       isLegacyCode &&
       Boolean(legacyEmail) &&
       timingSafeEmailEquals(legacyEmail, attempt.participantEmail);
 
-    if (!isAdmin && !tokenMatches && !legacyEmailMatches) {
+    // Format baru (128-bit TOEFL-SIM-YYYY-<32 hex>) dapat diverifikasi cukup dengan kode sertifikat;
+    // namun jika token ikut dikirim tetap wajib cocok. Kode pendek legacy tetap butuh token atau email.
+    const authorized =
+      isAdmin ||
+      (hasProvidedToken
+        ? tokenMatches
+        : isHighEntropyCode && Boolean(attempt.verificationHash)) ||
+      legacyEmailMatches;
+
+    if (!authorized) {
       return NextResponse.json(
         {
           error:
-            "Sertifikat simulasi tidak ditemukan atau token verifikasi tidak valid.",
+            "Sertifikat simulasi tidak ditemukan atau kode sertifikat tidak valid.",
         },
         { status: 404 }
       );

@@ -622,18 +622,18 @@ describe("Portal API Integration (PostgreSQL Test DB)", () => {
     assert.equal(sJson.attempt.isOfficialEtsScore, false);
     assert.equal("review" in sJson, false);
 
-    // Tanpa token harus ditolak 404 (anti-enumeration)
-    const noTok = await fetch(
+    // Kode 128-bit valid dapat diverifikasi cukup dengan kode sertifikatnya saja -> 200
+    const codeOnlyOk = await fetch(
       `${BASE_URL}/api/toefl?code=${encodeURIComponent(sJson.attempt.certificateCode)}`
     );
-    assert.equal(noTok.status, 404);
+    assert.equal(codeOnlyOk.status, 200);
 
-    // Token salah harus ditolak 404 dengan pesan identik dengan kode tidak ditemukan
+    // Token salah harus tetap ditolak 404 dengan pesan identik dengan kode tidak ditemukan
     const wrongTok = await fetch(
       `${BASE_URL}/api/toefl?code=${encodeURIComponent(sJson.attempt.certificateCode)}&token=salah`
     );
     const missingCode = await fetch(
-      `${BASE_URL}/api/toefl?code=TOEFL-SIM-2026-00000000000000000000000000000000&token=salah`
+      `${BASE_URL}/api/toefl?code=TOEFL-SIM-2026-00000000000000000000000000000000`
     );
     assert.equal(wrongTok.status, 404);
     assert.equal(missingCode.status, 404);

@@ -190,13 +190,11 @@ export default function ToeflPage({
   } | null>(null);
   const [packSummary, setPackSummary] = useState<PackSummary | null>(null);
   const [issuedVerificationToken, setIssuedVerificationToken] = useState("");
-  const [activeVerificationToken, setActiveVerificationToken] = useState("");
   const [requiresTestimonial, setRequiresTestimonial] = useState(false);
   const [originUrl, setOriginUrl] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
 
   const [certQuery, setCertQuery] = useState("");
-  const [certTokenQuery, setCertTokenQuery] = useState("");
   const [certLookupError, setCertLookupError] = useState("");
 
   const isFreeSimulation = selectedPackId === "quick-sim";
@@ -293,23 +291,23 @@ export default function ToeflPage({
   );
 
   const handleLookupCertificate = useCallback(
-    async (codeToFind: string, tokenToUse: string) => {
-      if (!codeToFind.trim() || !tokenToUse.trim()) {
+    async (codeToFind: string, tokenToUse = "") => {
+      if (!codeToFind.trim()) {
         setCertLookupError(
-          "Masukkan kode sertifikat (TOEFL-SIM-...) dan token verifikasi untuk memverifikasi hasil."
+          "Masukkan kode sertifikat (TOEFL-SIM-...) untuk memverifikasi hasil."
         );
         return;
       }
       if (codeToFind.trim().toUpperCase().startsWith("EDU-")) {
         setCertLookupError(
-          "Kode EDU-... adalah Kode Pendaftaran untuk masuk ke sesi ujian (masukkan di kotak Verifikasi Akses Pendaftar di atas). Untuk cek keaslian sertifikat, gunakan Kode Sertifikat TOEFL-SIM-... beserta tokennya."
+          "Kode EDU-... adalah Kode Pendaftaran untuk masuk ke sesi ujian (masukkan di kotak Verifikasi Akses Pendaftar di atas). Untuk cek keaslian sertifikat, gunakan Kode Sertifikat TOEFL-SIM-...."
         );
         return;
       }
       setCertLookupError("");
       const qs = new URLSearchParams({
         code: codeToFind.trim(),
-        token: tokenToUse.trim(),
+        ...(tokenToUse.trim() ? { token: tokenToUse.trim() } : {}),
       });
       const res = await fetch(`/api/toefl?${qs.toString()}`);
       const data = await res.json();
@@ -321,7 +319,6 @@ export default function ToeflPage({
         setQuotaAfterSubmit(null);
         setPackSummary(null);
         setIssuedVerificationToken("");
-        setActiveVerificationToken(tokenToUse.trim());
       }
     },
     []
@@ -335,9 +332,8 @@ export default function ToeflPage({
 
     const codeParam = params.get("code")?.trim() || "";
     const tokenParam = params.get("token")?.trim() || "";
-    if (codeParam && tokenParam) {
+    if (codeParam) {
       setCertQuery(codeParam);
-      setCertTokenQuery(tokenParam);
       void handleLookupCertificate(codeParam, tokenParam);
     }
 
@@ -403,7 +399,6 @@ export default function ToeflPage({
         setQuotaAfterSubmit(data.attemptQuota || null);
         setPackSummary(data.packSummary || null);
         setIssuedVerificationToken(data.verificationToken || "");
-        setActiveVerificationToken(data.verificationToken || "");
         setRequiresTestimonial(Boolean(data.requiresTestimonial));
         if (!isFreeSimulation && regCode.trim()) {
           void checkFinalTestAccess(regCode, accessToken);
@@ -1013,9 +1008,6 @@ export default function ToeflPage({
                           setResult(accessState.bestAttempt || null);
                           setLatestSubmittedScore(null);
                           setIssuedVerificationToken("");
-                          setActiveVerificationToken(
-                            accessState.bestVerificationToken || ""
-                          );
                           setRequiresTestimonial(
                             Boolean(accessState.requiresTestimonial)
                           );
@@ -1173,27 +1165,20 @@ export default function ToeflPage({
             Verifikasi Sertifikat PT. Digilearn Technology Indonesia
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Masukkan kode sertifikat dan token verifikasi Anda untuk mengecek
-            keaslian hasil tes secara aman.
+            Masukkan kode sertifikat yang tertera pada PDF (contoh:
+            TOEFL-SIM-2026-...) untuk mengecek keaslian hasil tes.
           </p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-5">
+          <div className="mt-3 grid gap-2 sm:grid-cols-4">
             <input
               type="text"
               value={certQuery}
               onChange={(e) => setCertQuery(e.target.value)}
               placeholder="Kode sertifikat (TOEFL-SIM-...)"
-              className="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs uppercase"
-            />
-            <input
-              type="text"
-              value={certTokenQuery}
-              onChange={(e) => setCertTokenQuery(e.target.value)}
-              placeholder="Token verifikasi sertifikat"
-              className="sm:col-span-2 rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs"
+              className="sm:col-span-3 rounded-xl border border-slate-300 px-3 py-2 font-mono text-xs uppercase"
             />
             <button
               type="button"
-              onClick={() => handleLookupCertificate(certQuery, certTokenQuery)}
+              onClick={() => handleLookupCertificate(certQuery)}
               className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
             >
               <Search className="h-3.5 w-3.5" /> Cek Sertifikat
@@ -1466,7 +1451,6 @@ export default function ToeflPage({
                       setResult(payload.bestAttempt);
                     }
                     setIssuedVerificationToken(payload.verificationToken);
-                    setActiveVerificationToken(payload.verificationToken);
                     setRequiresTestimonial(false);
                     if (regCode.trim()) {
                       void checkFinalTestAccess(regCode, accessToken);
@@ -1493,7 +1477,6 @@ export default function ToeflPage({
           const baseToeflUrl = `${originUrl || ""}/toefl`;
           const verificationQs = new URLSearchParams({
             code: result.certificateCode,
-            ...(activeVerificationToken ? { token: activeVerificationToken } : {}),
           });
           const verificationLink = `${baseToeflUrl}?${verificationQs.toString()}`;
 
@@ -1649,7 +1632,6 @@ export default function ToeflPage({
                         setQuotaAfterSubmit(null);
                         setPackSummary(null);
                         setIssuedVerificationToken("");
-                        setActiveVerificationToken("");
                         setStarted(false);
                         setAnswers({});
                         setSecondsLeft(
