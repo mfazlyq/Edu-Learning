@@ -26,6 +26,7 @@ import {
 } from "@/lib/excel-course";
 import YouTubeLazyEmbed from "@/components/YouTubeLazyEmbed";
 import ExcelCertificate from "@/components/ExcelCertificate";
+import { getRatingLabel } from "@/lib/testimonials";
 import type { ExcelTaskResult } from "@/lib/excel-grader";
 
 interface ParticipantSummary {
@@ -99,7 +100,8 @@ export default function ExcelMateriClient({
   } | null>(null);
 
   // Testimonial gate before certificate claim
-  const [rating, setRating] = useState<number>(5);
+  const [rating, setRating] = useState<number>(0);
+  const [hoverRating, setHoverRating] = useState<number>(0);
   const [comment, setComment] = useState<string>("");
   const [submittingReview, setSubmittingReview] = useState(false);
   const [reviewError, setReviewError] = useState("");
@@ -206,6 +208,14 @@ export default function ExcelMateriClient({
   async function handleSubmitTestimonial(e: React.FormEvent) {
     e.preventDefault();
     if (!courseState) return;
+    if (rating < 1 || rating > 5) {
+      setReviewError("Silakan pilih rating bintang 1 sampai 5 terlebih dahulu.");
+      return;
+    }
+    if (comment.trim().length < 15) {
+      setReviewError("Mohon tulis ulasan minimal 15 karakter.");
+      return;
+    }
     setSubmittingReview(true);
     setReviewError("");
     try {
@@ -398,9 +408,9 @@ export default function ExcelMateriClient({
     : "";
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="print-page-container mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
       {/* HEADER & OVERALL PROGRESS */}
-      <div className="print-hide-section rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <div className="no-print rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -464,7 +474,7 @@ export default function ExcelMateriClient({
       </div>
 
       {/* MODULE STEPPER TABS */}
-      <div className="print-hide-section grid gap-2 sm:grid-cols-5">
+      <div className="no-print grid gap-2 sm:grid-cols-5">
         {EXCEL_COURSE_MODULES.map((mod) => {
           const p = courseState.modules.find((m) => m.moduleNumber === mod.number);
           const isSelected = selectedModule === mod.number;
@@ -505,7 +515,7 @@ export default function ExcelMateriClient({
       </div>
 
       {/* ACTIVE MODULE WORKSPACE */}
-      <div className="print-hide-section grid gap-8 lg:grid-cols-12">
+      <div className="no-print grid gap-8 lg:grid-cols-12">
         {/* LEFT: STUDY GUIDE + VIDEOS + WORKBOOK DOWNLOAD */}
         <div className="space-y-6 lg:col-span-7">
           <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -694,8 +704,8 @@ export default function ExcelMateriClient({
       </div>
 
       {/* TESTIMONIAL GATE & CERTIFICATE CLAIM */}
-      <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="print-hide-section flex flex-wrap items-center justify-between gap-3">
+      <div className="print-cert-outer rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+        <div className="no-print flex flex-wrap items-center justify-between gap-3">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
               <Award className="h-3.5 w-3.5" />
@@ -708,7 +718,7 @@ export default function ExcelMateriClient({
         </div>
 
         {!courseState.allModulesPassed && (
-          <div className="print-hide-section mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-xs text-slate-600 sm:text-sm">
+          <div className="no-print mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-xs text-slate-600 sm:text-sm">
             Selesaikan dan lolos pemeriksaan otomatis pada seluruh{" "}
             <strong>5 modul</strong> ({courseState.passedCount}/5 selesai) untuk membuka pengisian ulasan dan klaim Sertifikat Penyelesaian PDF.
           </div>
@@ -717,7 +727,7 @@ export default function ExcelMateriClient({
         {courseState.allModulesPassed && courseState.requiresTestimonial && (
           <form
             onSubmit={handleSubmitTestimonial}
-            className="print-hide-section mt-5 space-y-4 rounded-2xl border border-amber-200 bg-amber-50/50 p-5 sm:p-6"
+            className="no-print mt-5 space-y-4 rounded-2xl border border-amber-200 bg-amber-50/50 p-5 sm:p-6"
           >
             <div>
               <h3 className="text-base font-bold text-slate-900">
@@ -737,13 +747,15 @@ export default function ExcelMateriClient({
                   <button
                     key={star}
                     type="button"
+                    onMouseEnter={() => setHoverRating(star)}
+                    onMouseLeave={() => setHoverRating(0)}
                     onClick={() => setRating(star)}
                     className="rounded-lg p-1 transition hover:scale-110"
                     aria-label={`Beri rating ${star} bintang`}
                   >
                     <Star
                       className={`h-7 w-7 ${
-                        star <= rating
+                        star <= (hoverRating || rating)
                           ? "fill-amber-400 text-amber-500"
                           : "text-slate-300"
                       }`}
@@ -751,7 +763,9 @@ export default function ExcelMateriClient({
                   </button>
                 ))}
                 <span className="ml-2 text-xs font-bold text-slate-700">
-                  {rating}/5
+                  {rating > 0
+                    ? `${rating}/5 (${getRatingLabel(hoverRating || rating)})`
+                    : "Pilih bintang (1–5)"}
                 </span>
               </div>
             </div>
@@ -778,7 +792,7 @@ export default function ExcelMateriClient({
 
             <button
               type="submit"
-              disabled={submittingReview || comment.trim().length < 15}
+              disabled={submittingReview || rating < 1 || comment.trim().length < 15}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
@@ -792,7 +806,7 @@ export default function ExcelMateriClient({
         {courseState.allModulesPassed &&
           !courseState.requiresTestimonial &&
           !courseState.certificate && (
-            <div className="print-hide-section mt-5">
+            <div className="no-print mt-5">
               {reviewError && (
                 <p className="mb-2 text-xs font-semibold text-red-700">
                   {reviewError}
@@ -812,7 +826,7 @@ export default function ExcelMateriClient({
 
         {courseState.certificate && (
           <div className="mt-6 space-y-5">
-            <div className="print-hide-section flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
+            <div className="no-print flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
               <div className="space-y-1 text-xs text-emerald-950">
                 <p className="font-bold">Sertifikat Resmi Terbit &amp; Siap Cetak</p>
                 <p className="font-mono text-[11px]">

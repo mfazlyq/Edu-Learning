@@ -30,7 +30,11 @@ export default function ExcelCertificate({
   const formattedDate = formatCompletionDate(completedAt);
   const trimmedName = participantName.trim();
   const displayVerification =
-    verificationLink || `digilearn.id/cek-sertifikat?code=${certificateCode}`;
+    verificationLink ||
+    `https://digilearn.id/cek-sertifikat?code=${certificateCode}`;
+  const verificationHref = displayVerification.startsWith("http")
+    ? displayVerification
+    : `https://${displayVerification}`;
 
   const nameFontSize =
     trimmedName.length > 34
@@ -41,7 +45,7 @@ export default function ExcelCertificate({
 
   return (
     <div
-      className={`print-certificate-sheet relative mx-auto w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl ${
+      className={`print-excel-cert-sheet relative mx-auto w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl ${
         isPreviewOnly ? "print-preview-locked" : ""
       }`}
       style={{
@@ -111,7 +115,7 @@ export default function ExcelCertificate({
           className={`w-full truncate font-mono font-bold text-[#09214f] ${
             isPreviewOnly ? "select-none blur-[3px]" : ""
           }`}
-          style={{ fontSize: "1.18cqi", lineHeight: 1.1 }}
+          style={{ fontSize: "0.95cqi", lineHeight: 1.1 }}
         >
           {certificateCode}
         </p>
@@ -119,20 +123,32 @@ export default function ExcelCertificate({
 
       {/* Verification Link */}
       <div
-        className="absolute flex items-center"
+        className="absolute flex items-start"
         style={{
           left: "26.6%",
           width: "39%",
-          top: "85.8%",
-          height: "3.1%",
+          top: "85.6%",
+          height: "4.6%",
         }}
       >
-        <p
-          className="w-full truncate font-sans font-medium text-[#1d4ed8]"
-          style={{ fontSize: "1.1cqi", lineHeight: 1.1 }}
-        >
-          {displayVerification}
-        </p>
+        {isPreviewOnly ? (
+          <span
+            className="break-all font-mono font-medium text-[#1d4ed8]"
+            style={{ fontSize: "0.78cqi", lineHeight: 1.15 }}
+          >
+            {displayVerification}
+          </span>
+        ) : (
+          <a
+            href={verificationHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all font-mono font-medium text-[#1d4ed8] underline"
+            style={{ fontSize: "0.78cqi", lineHeight: 1.15 }}
+          >
+            {displayVerification}
+          </a>
+        )}
       </div>
     </div>
   );

@@ -146,6 +146,19 @@ body {
     page-break-after: avoid !important;
   }
 
+  .print-excel-cert-sheet {
+    width: auto !important;
+    height: 189mm !important;
+    max-width: 100% !important;
+    margin: 0 auto !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    page-break-after: avoid !important;
+  }
+
   .print-preview-locked {
     display: none !important;
   }

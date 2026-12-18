@@ -107,8 +107,8 @@ function VerifyContent() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="print-hide-section rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+    <div className="print-page-container mx-auto max-w-5xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
+      <div className="no-print rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
         <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
           <ShieldCheck className="h-4 w-4" />
           Verifikasi Resmi PT. Digilearn Technology Indonesia
@@ -147,8 +147,8 @@ function VerifyContent() {
       </div>
 
       {excelResult && (
-        <div className="space-y-5 rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="print-hide-section flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        <div className="print-cert-outer space-y-5 rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="no-print flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div className="flex items-start gap-3">
               <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
               <div>
@@ -171,7 +171,7 @@ function VerifyContent() {
             </button>
           </div>
 
-          <div className="print-hide-section grid gap-3 sm:grid-cols-4">
+          <div className="no-print grid gap-3 sm:grid-cols-4">
             <div className="rounded-xl bg-slate-50 p-3">
               <p className="text-[11px] font-semibold text-slate-500">Nama Peserta</p>
               <p className="mt-0.5 text-sm font-bold text-slate-900">
@@ -207,8 +207,8 @@ function VerifyContent() {
       )}
 
       {toeflResult && (
-        <div className="space-y-5 rounded-3xl border border-blue-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="print-hide-section flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        <div className="print-cert-outer space-y-5 rounded-3xl border border-blue-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="no-print flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div className="flex items-start gap-3">
               <Award className="mt-0.5 h-6 w-6 shrink-0 text-blue-600" />
               <div>
@@ -239,13 +239,13 @@ function VerifyContent() {
             readingScore={toeflResult.attempt.readingScore}
             totalScore={toeflResult.attempt.totalScore}
             completedAt={toeflResult.attempt.completedAt}
-            verificationLink={`digilearn.id/cek-sertifikat?code=${toeflResult.attempt.certificateCode}`}
+            verificationLink={`https://digilearn.id/cek-sertifikat?code=${toeflResult.attempt.certificateCode}`}
             isPreviewOnly={toeflResult.attempt.isPreviewOnly}
           />
         </div>
       )}
 
-      <div className="print-hide-section text-center text-xs text-slate-500">
+      <div className="no-print text-center text-xs text-slate-500">
         Ingin mempelajari program sertifikasi? Lihat{" "}
         <Link href="/toefl" className="font-semibold text-blue-700 underline">
           TOEFL ITP&reg; Prediction
