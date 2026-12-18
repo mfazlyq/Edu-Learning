@@ -16,6 +16,7 @@ export interface ExcelGradeResult {
 }
 
 export const MAX_EXCEL_UPLOAD_BYTES = 2 * 1024 * 1024; // 2 MB
+export const EXCEL_MIN_MODULE_PASS_SCORE = 50;
 
 export function hasXlsxMagicBytes(buffer: Buffer): boolean {
   if (!buffer || buffer.length < 4) return false;
@@ -696,7 +697,7 @@ export async function gradeExcelModule(
   const passedCount = tasks.filter((t) => t.ok).length;
   const totalCount = Math.max(1, tasks.length);
   const score = Math.round((passedCount / totalCount) * 100);
-  const passed = passedCount === totalCount;
+  const passed = score >= EXCEL_MIN_MODULE_PASS_SCORE;
 
   return {
     moduleNumber,

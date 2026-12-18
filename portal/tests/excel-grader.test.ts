@@ -200,4 +200,28 @@ describe("Excel in-memory grader", () => {
     assert.equal(m4Solved.passed, true);
     assert.equal(m4Solved.score, 100);
   });
+
+  it("passes a module once score reaches >= 50% and keeps < 50% failed", async () => {
+    const m4Buf = fs.readFileSync(workbookPath("modul-4-pivottable-dashboard.xlsx"));
+    const wb4 = await loadWorkbookForEdit(m4Buf);
+    wb4.addWorksheet("Dashboard");
+    const halfZip = await JSZip.loadAsync(await wb4.xlsx.writeBuffer());
+    halfZip.file(
+      "xl/tables/table1.xml",
+      '<table id="1" name="Tabel1" ref="A4:F304"><tableColumns count="1"><tableColumn id="1" name="Tanggal"/></tableColumns></table>'
+    );
+    halfZip.file("xl/pivotTables/pivotTable1.xml", '<pivotTableDefinition name="Pivot1"/>');
+    halfZip.file("xl/charts/chart1.xml", "<c:chartSpace/>");
+    // 2 of 4 tasks completed (Task 1 & Task 4) => 50% => should pass
+    const fiftyPctRes = await gradeExcelModule(4, await halfZip.generateAsync({ type: "nodebuffer" }));
+    assert.equal(fiftyPctRes.score, 50);
+    assert.equal(fiftyPctRes.passed, true);
+
+    // 1 of 4 tasks completed => 25% => should fail
+    const oneFourthZip = await JSZip.loadAsync(await wb4.xlsx.writeBuffer());
+    oneFourthZip.file("xl/charts/chart1.xml", "<c:chartSpace/>");
+    const twentyFiveRes = await gradeExcelModule(4, await oneFourthZip.generateAsync({ type: "nodebuffer" }));
+    assert.equal(twentyFiveRes.score, 25);
+    assert.equal(twentyFiveRes.passed, false);
+  });
 });

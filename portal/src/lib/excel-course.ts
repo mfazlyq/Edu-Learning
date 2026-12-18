@@ -540,9 +540,14 @@ export const EXCEL_COURSE_FAQS: ExcelFaqItem[] = [
       "Direkomendasikan Microsoft Excel 2019, 2021, atau Microsoft 365 agar semua fitur termasuk XLOOKUP, PivotTable, dan Slicer berjalan lancar. Jika Anda memakai Excel versi lama atau belum berlangganan Office, seluruh file latihan juga dapat dikerjakan di Google Sheets gratis atau LibreOffice Calc (untuk XLOOKUP dapat didampingi VLOOKUP/INDEX-MATCH).",
   },
   {
+    question: "Apa saja persiapan yang dibutuhkan untuk mengikuti pelatihan Kursus Excel ini?",
+    answer:
+      "Siapkan: (1) Perangkat — sangat disarankan menggunakan Laptop/PC agar mengetik rumus, membuat PivotTable, dan menyimpan file .xlsx lebih nyaman (HP/tablet tetap bisa untuk menonton video); (2) Jaringan — koneksi internet stabil minimal sekitar 2 Mbps untuk memutar video pendamping serta mengunduh/mengunggah file latihan; (3) Software — Microsoft Excel 2019/2021/365 (atau alternatif gratis Google Sheets / LibreOffice Calc); serta (4) Browser versi terbaru (Chrome, Edge, atau Safari) dan headset/speaker agar suara video pendamping terdengar jelas.",
+  },
+  {
     question: "Bagaimana sistem file latihan dan pemeriksaan tugas otomatisnya?",
     answer:
-      "Ada 6 file latihan .xlsx resmi (Modul 1 sampai Modul 5 plus Bonus 3 Template Siap Pakai). Di halaman belajar, Anda cukup mengunduh file modul, mengerjakan langsung di Excel/Sheets tanpa batas waktu atau timer, lalu mengunggah ulang file .xlsx hasil kerja Anda. Sistem memeriksa file di memori (file asli tidak disimpan permanen) dan memberi tahu tugas mana yang sudah lolos atau perlu diperbaiki. Anda bebas mengunggah ulang berkali-kali hingga lulus 100%.",
+      "Ada 6 file latihan .xlsx resmi (Modul 1 sampai Modul 5 plus Bonus 3 Template Siap Pakai). Di halaman belajar, Anda cukup mengunduh file modul, mengerjakan langsung di Excel/Sheets tanpa batas waktu atau timer, lalu mengunggah ulang file .xlsx hasil kerja Anda. Sistem memeriksa file di memori (file asli tidak disimpan permanen) dan memberi tahu tugas mana yang sudah lolos atau perlu diperbaiki. Anda bebas mengunggah ulang berkali-kali hingga lulus.",
   },
   {
     question: "Bagaimana cara mendapatkan Sertifikat Penyelesaian Digilearn?",
