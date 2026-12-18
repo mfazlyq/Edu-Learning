@@ -10,7 +10,10 @@ import {
   verifyLookupToken,
 } from "@/lib/auth";
 import { toPublicEnrollmentDto } from "@/lib/dto";
-import { TOEFL_PRICE_DEFAULT } from "@/lib/constants";
+import {
+  EXCEL_COURSE_PRICE_DEFAULT,
+  TOEFL_PRICE_DEFAULT,
+} from "@/lib/constants";
 import { resolveFeatureFlags } from "@/lib/features";
 import {
   checkRateLimitAsync,
@@ -105,25 +108,40 @@ export async function GET(req: Request) {
       );
     }
 
-    const [setting, toeflAttempts] = await Promise.all([
-      prisma.siteSetting.findUnique({ where: { id: "default" } }),
-      enrollment.serviceType === "TOEFL_PREDICTION"
-        ? prisma.toeflAttempt.findMany({
-            where: {
-              enrollmentCode: enrollment.registrationCode,
-              isPreviewOnly: false,
-            },
-            orderBy: [{ totalScore: "desc" }, { completedAt: "desc" }],
-            select: {
-              attemptNumber: true,
-              packId: true,
-              totalScore: true,
-              certificateCode: true,
-              completedAt: true,
-            },
-          })
-        : Promise.resolve([]),
-    ]);
+    const [setting, toeflAttempts, excelProgressCount, excelCert] =
+      await Promise.all([
+        prisma.siteSetting.findUnique({ where: { id: "default" } }),
+        enrollment.serviceType === "TOEFL_PREDICTION"
+          ? prisma.toeflAttempt.findMany({
+              where: {
+                enrollmentCode: enrollment.registrationCode,
+                isPreviewOnly: false,
+              },
+              orderBy: [{ totalScore: "desc" }, { completedAt: "desc" }],
+              select: {
+                attemptNumber: true,
+                packId: true,
+                totalScore: true,
+                certificateCode: true,
+                completedAt: true,
+              },
+            })
+          : Promise.resolve([]),
+        enrollment.serviceType === "EXCEL_COURSE"
+          ? prisma.excelModuleProgress.count({
+              where: {
+                enrollmentCode: enrollment.registrationCode,
+                passed: true,
+              },
+            })
+          : Promise.resolve(0),
+        enrollment.serviceType === "EXCEL_COURSE"
+          ? prisma.excelCertificate.findUnique({
+              where: { enrollmentCode: enrollment.registrationCode },
+              select: { certificateCode: true, averageScore: true },
+            })
+          : Promise.resolve(null),
+      ]);
 
     return NextResponse.json({
       enrollment: toPublicEnrollmentDto(enrollment),
@@ -141,6 +159,15 @@ export async function GET(req: Request) {
                 toeflAttempts[0]?.packId ||
                 null,
               bestScore: toeflAttempts[0]?.totalScore ?? null,
+            }
+          : null,
+      excelSummary:
+        enrollment.serviceType === "EXCEL_COURSE"
+          ? {
+              passedModules: excelProgressCount,
+              totalModules: 5,
+              certificateCode: excelCert?.certificateCode || null,
+              averageScore: excelCert?.averageScore ?? null,
             }
           : null,
       paymentInfo: setting
@@ -225,8 +252,15 @@ export async function POST(req: Request) {
         { status: 403 }
       );
     }
+    if (serviceType === "EXCEL_COURSE" && !flags.enableExcelCourse && !isAdminUser) {
+      return NextResponse.json(
+        { error: "Pendaftaran Kursus Excel sedang tidak aktif." },
+        { status: 403 }
+      );
+    }
     if (
       serviceType !== "TOEFL_PREDICTION" &&
+      serviceType !== "EXCEL_COURSE" &&
       !flags.enableOnlineClasses &&
       !isAdminUser
     ) {
@@ -352,6 +386,7 @@ export async function POST(req: Request) {
     let course = null;
     if (
       serviceType !== "TOEFL_PREDICTION" &&
+      serviceType !== "EXCEL_COURSE" &&
       serviceType !== "CUSTOM_REQUEST"
     ) {
       if (!courseId) {
@@ -405,6 +440,8 @@ export async function POST(req: Request) {
       amountDue = 0;
     } else if (serviceType === "TOEFL_PREDICTION") {
       amountDue = TOEFL_PRICE_DEFAULT;
+    } else if (serviceType === "EXCEL_COURSE") {
+      amountDue = EXCEL_COURSE_PRICE_DEFAULT;
     } else if (serviceType === "CLASS_PACKAGE") {
       amountDue = course!.pricePackage;
     } else if (serviceType === "CUSTOM_REQUEST") {
@@ -468,7 +505,8 @@ export async function POST(req: Request) {
           : "PENDING_PAYMENT";
 
     const randomSuffix = crypto.randomBytes(4).toString("hex").toUpperCase();
-    const registrationCode = `EDU-${new Date()
+    const codePrefix = serviceType === "EXCEL_COURSE" ? "EXL" : "EDU";
+    const registrationCode = `${codePrefix}-${new Date()
       .toISOString()
       .slice(0, 7)
       .replace("-", "")}-${randomSuffix}`;

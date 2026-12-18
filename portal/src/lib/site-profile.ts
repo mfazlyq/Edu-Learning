@@ -64,7 +64,9 @@ export const SITE_PROFILE = {
     officialDomainEmail:
       process.env.NEXT_PUBLIC_OFFICIAL_EMAIL?.trim() ||
       "digilearntechnology@gmail.com",
-    instagramUrl: process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() || "",
+    instagramUrl:
+      process.env.NEXT_PUBLIC_INSTAGRAM_URL?.trim() ||
+      "https://instagram.com/digilearntech.id",
     tiktokUrl: process.env.NEXT_PUBLIC_TIKTOK_URL?.trim() || "",
   },
   sampleCertificate: {

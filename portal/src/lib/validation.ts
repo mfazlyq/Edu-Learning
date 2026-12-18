@@ -4,6 +4,7 @@ export const VALID_SERVICE_TYPES = new Set([
   "FREE_TRIAL",
   "CUSTOM_REQUEST",
   "TOEFL_PREDICTION",
+  "EXCEL_COURSE",
 ]);
 
 export const VALID_LEARNING_MODES = new Set([
@@ -18,7 +19,14 @@ export const VALID_PAYMENT_METHODS = new Set([
   "FREE_TRIAL",
 ]);
 
-export const VALID_APPLICANT_ROLES = new Set(["Siswa", "Mahasiswa", "Umum"]);
+export const VALID_APPLICANT_ROLES = new Set([
+  "Siswa",
+  "Mahasiswa",
+  "Umum",
+  "Pencari Kerja",
+  "Fresh Graduate",
+  "Staff Admin/HR/Finance",
+]);
 
 export const VALID_ADMIN_PAYMENT_STATUSES = new Set([
   "PENDING_PAYMENT",

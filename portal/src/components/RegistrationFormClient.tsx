@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  EXCEL_COURSE_PRICE_DEFAULT,
   LEARNING_MODES,
   SERVICE_TYPE_LABELS,
   TOEFL_PRICE_DEFAULT,
@@ -30,6 +31,7 @@ interface Props {
   initialRef?: string;
   allowClasses?: boolean;
   allowToefl?: boolean;
+  allowExcel?: boolean;
 }
 
 export default function RegistrationFormClient({
@@ -40,16 +42,28 @@ export default function RegistrationFormClient({
   initialRef,
   allowClasses = true,
   allowToefl = true,
+  allowExcel = false,
 }: Props) {
   const defaultServiceType = (() => {
+    if (initialServiceType === "EXCEL_COURSE" && allowExcel) {
+      return "EXCEL_COURSE";
+    }
     if (initialServiceType === "TOEFL_PREDICTION" && allowToefl) {
       return "TOEFL_PREDICTION";
     }
-    if (initialServiceType && initialServiceType !== "TOEFL_PREDICTION" && allowClasses) {
+    if (
+      initialServiceType &&
+      initialServiceType !== "TOEFL_PREDICTION" &&
+      initialServiceType !== "EXCEL_COURSE" &&
+      allowClasses
+    ) {
       return initialServiceType;
     }
     if (!allowClasses && allowToefl) {
       return "TOEFL_PREDICTION";
+    }
+    if (!allowClasses && allowExcel) {
+      return "EXCEL_COURSE";
     }
     return "FREE_TRIAL";
   })();
@@ -96,6 +110,8 @@ export default function RegistrationFormClient({
     estimatedPrice = 0;
   } else if (serviceType === "TOEFL_PREDICTION") {
     estimatedPrice = TOEFL_PRICE_DEFAULT;
+  } else if (serviceType === "EXCEL_COURSE") {
+    estimatedPrice = EXCEL_COURSE_PRICE_DEFAULT;
   } else if (serviceType === "CLASS_PACKAGE") {
     estimatedPrice = selectedCourse?.pricePackage ?? 390000;
   } else if (serviceType === "CUSTOM_REQUEST") {
@@ -117,6 +133,7 @@ export default function RegistrationFormClient({
           serviceType,
           courseId:
             serviceType === "TOEFL_PREDICTION" ||
+            serviceType === "EXCEL_COURSE" ||
             serviceType === "CUSTOM_REQUEST"
               ? null
               : courseId,
@@ -219,6 +236,16 @@ export default function RegistrationFormClient({
         )}
 
         <div className="mt-6 flex flex-wrap gap-3">
+          {createdResult.serviceType === "EXCEL_COURSE" && (
+            <Link
+              href={`/kursus-excel/materi?code=${encodeURIComponent(
+                createdResult.registrationCode
+              )}&token=${encodeURIComponent(createdResult.lookupToken)}`}
+              className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+            >
+              Masuk Portal Materi Excel (Setelah Verifikasi)
+            </Link>
+          )}
           <Link
             href={`/cek-pendaftaran?code=${encodeURIComponent(
               createdResult.registrationCode
@@ -245,19 +272,36 @@ export default function RegistrationFormClient({
 
       {/* 1. Jenis Layanan */}
       <div>
-        <h2 className="text-base font-bold text-slate-900">
-          1. Pilih Layanan & Konsep Belajar
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-slate-900">
+            1. Pilih Pelatihan &amp; Konsep Belajar
+          </h2>
+          <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-extrabold text-brand-700">
+            Tagihan:{" "}
+            {estimatedPrice === 0 ? "GRATIS" : formatRupiah(estimatedPrice)}
+          </span>
+        </div>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <div>
             <label className="block text-xs font-semibold text-slate-700">
-              Jenis Pendaftaran
+              Pilihan Pelatihan / Layanan
             </label>
             <select
               value={serviceType}
               onChange={(e) => setServiceType(e.target.value)}
               className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm focus:border-brand-500 focus:outline-none"
             >
+              {allowToefl && (
+                <option value="TOEFL_PREDICTION">
+                  TOEFL ITP® Prediction Test — {formatRupiah(TOEFL_PRICE_DEFAULT)}
+                </option>
+              )}
+              {allowExcel && (
+                <option value="EXCEL_COURSE">
+                  Kursus Excel Tes Kerja &amp; Kantoran —{" "}
+                  {formatRupiah(EXCEL_COURSE_PRICE_DEFAULT)}
+                </option>
+              )}
               {allowClasses && (
                 <>
                   <option value="FREE_TRIAL">
@@ -274,15 +318,11 @@ export default function RegistrationFormClient({
                   </option>
                 </>
               )}
-              {allowToefl && (
-                <option value="TOEFL_PREDICTION">
-                  TOEFL ITP Prediction Test Bersertifikat
-                </option>
-              )}
             </select>
           </div>
 
           {serviceType !== "TOEFL_PREDICTION" &&
+            serviceType !== "EXCEL_COURSE" &&
             serviceType !== "CUSTOM_REQUEST" && (
               <div>
                 <label className="block text-xs font-semibold text-slate-700">

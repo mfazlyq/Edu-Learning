@@ -1,12 +1,12 @@
 import { CheckCircle2, Clock, Landmark, ShieldCheck } from "lucide-react";
 import { SITE_PROFILE } from "@/lib/site-profile";
-import { formatRupiah, TOEFL_PRICE_DEFAULT } from "@/lib/constants";
+import { formatRupiah } from "@/lib/constants";
 
 interface PaymentFlowAndSlaSectionProps {
   bankName?: string;
   bankAccountNumber?: string;
   bankAccountName?: string;
-  priceAmount?: number;
+  priceAmount?: number | null;
   compact?: boolean;
 }
 
@@ -14,7 +14,7 @@ export default function PaymentFlowAndSlaSection({
   bankName = "BCA",
   bankAccountNumber = "",
   bankAccountName = "",
-  priceAmount = TOEFL_PRICE_DEFAULT,
+  priceAmount = null,
   compact = false,
 }: PaymentFlowAndSlaSectionProps) {
   const displayOwner =
@@ -45,7 +45,9 @@ export default function PaymentFlowAndSlaSection({
             id="alur-pembayaran-heading"
             className="mt-2 text-lg font-extrabold text-slate-900 sm:text-xl"
           >
-            Cara Bayar ({formatRupiah(priceAmount)}) &amp; Estimasi Aktivasi Token
+            {priceAmount !== null
+              ? `Cara Bayar (${formatRupiah(priceAmount)}) & Estimasi Aktivasi Token`
+              : "Cara Bayar & Estimasi Aktivasi Token"}
           </h2>
           <p className="mt-1 text-xs leading-relaxed text-slate-600 sm:text-sm">
             Pembayaran sementara diproses melalui Transfer Bank{" "}
@@ -69,18 +71,24 @@ export default function PaymentFlowAndSlaSection({
       </div>
 
       <ol className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {SITE_PROFILE.paymentFlowSteps.map((item) => (
-          <li
-            key={item.step}
-            className="flex flex-col rounded-xl border border-slate-200 bg-white p-3.5 text-xs"
-          >
-            <span className="inline-flex w-fit items-center rounded-md bg-brand-600 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
-              Langkah {item.step}
-            </span>
-            <p className="mt-2 font-bold text-slate-900">{item.title}</p>
-            <p className="mt-1 leading-relaxed text-slate-600">{item.desc}</p>
-          </li>
-        ))}
+        {SITE_PROFILE.paymentFlowSteps.map((item) => {
+          const stepDesc =
+            item.step === "02" && priceAmount === null
+              ? `Lakukan pembayaran sesuai nominal tagihan program pilihan melalui Transfer Bank ${bankName} sesuai nomor rekening tujuan (QRIS BCA dalam proses pengajuan).`
+              : item.desc;
+          return (
+            <li
+              key={item.step}
+              className="flex flex-col rounded-xl border border-slate-200 bg-white p-3.5 text-xs"
+            >
+              <span className="inline-flex w-fit items-center rounded-md bg-brand-600 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+                Langkah {item.step}
+              </span>
+              <p className="mt-2 font-bold text-slate-900">{item.title}</p>
+              <p className="mt-1 leading-relaxed text-slate-600">{stepDesc}</p>
+            </li>
+          );
+        })}
       </ol>
 
       <div className="mt-4 grid gap-3 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-xs text-amber-950 sm:grid-cols-2">

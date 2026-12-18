@@ -25,6 +25,9 @@ export async function GET() {
     commissions,
     toeflAttempts,
     toeflTestimonials,
+    excelCertificates,
+    excelTestimonials,
+    excelProgressRows,
     instructors,
     moodleSyncLogs,
   ] = await Promise.all([
@@ -85,6 +88,35 @@ export async function GET() {
     prisma.toeflTestimonial.findMany({
       orderBy: [{ isApproved: "asc" }, { createdAt: "desc" }],
       take: 100,
+    }),
+    prisma.excelCertificate.findMany({
+      select: {
+        id: true,
+        certificateCode: true,
+        participantName: true,
+        participantEmail: true,
+        enrollmentCode: true,
+        averageScore: true,
+        completedAt: true,
+      },
+      orderBy: { completedAt: "desc" },
+      take: 30,
+    }),
+    prisma.excelTestimonial.findMany({
+      orderBy: [{ isApproved: "asc" }, { createdAt: "desc" }],
+      take: 100,
+    }),
+    prisma.excelModuleProgress.findMany({
+      select: {
+        enrollmentCode: true,
+        moduleNumber: true,
+        score: true,
+        passed: true,
+        attemptsCount: true,
+        updatedAt: true,
+      },
+      orderBy: { updatedAt: "desc" },
+      take: 300,
     }),
     prisma.user.findMany({
       where: { role: "INSTRUCTOR" },
@@ -157,6 +189,9 @@ export async function GET() {
     commissions,
     toeflAttempts,
     toeflTestimonials,
+    excelCertificates,
+    excelTestimonials,
+    excelProgressRows,
     instructors,
   });
 }

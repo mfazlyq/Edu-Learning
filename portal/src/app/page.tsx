@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import {
+  EXCEL_COURSE_PRICE_DEFAULT,
   LEARNING_MODES,
   TOEFL_PRICE_DEFAULT,
   buildWhatsAppUrl,
@@ -23,6 +24,7 @@ import {
   CheckCircle2,
   Code2,
   CreditCard,
+  FileSpreadsheet,
   Globe,
   GraduationCap,
   Layers,
@@ -87,13 +89,15 @@ export default async function HomePage() {
     setting?.businessName || "PT. Digilearn Technology Indonesia";
   const whatsappNumber = setting?.whatsappNumber || "6280000000000";
   const toeflPrice = TOEFL_PRICE_DEFAULT;
+  const excelPrice = EXCEL_COURSE_PRICE_DEFAULT;
   const features = resolveFeatureFlags(setting);
 
   const onlyToeflActive =
     features.enableToefl &&
     !features.enableWebSolutions &&
     !features.enableLmsServices &&
-    !features.enableOnlineClasses;
+    !features.enableOnlineClasses &&
+    !features.enableExcelCourse;
 
   const consultUrl = buildWhatsAppUrl(
     whatsappNumber,
@@ -142,6 +146,20 @@ export default async function HomePage() {
             cardCls:
               "border-brand-200 bg-brand-50/50 hover:border-brand-500 hover:bg-white",
             arrowCls: "text-brand-600",
+          },
+        ]
+      : []),
+    ...(features.enableExcelCourse
+      ? [
+          {
+            code: "04",
+            href: "/kursus-excel",
+            title: "Kursus Excel Tes Kerja",
+            desc: `Biaya ${formatRupiah(excelPrice)} · Akses seumur hidup, 6 file .xlsx & sertifikat terverifikasi.`,
+            badgeBg: "bg-emerald-700 text-white",
+            cardCls:
+              "border-emerald-200 bg-emerald-50/50 hover:border-emerald-600 hover:bg-white",
+            arrowCls: "text-emerald-700",
           },
         ]
       : []),
@@ -244,14 +262,14 @@ export default async function HomePage() {
                 {features.enableToefl && onlyToeflActive && (
                   <>
                     <Link
-                      href="/toefl/materi"
+                      href="/toefl?tab=ebook"
                       className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700 transition hover:bg-brand-100"
                     >
                       <BookOpen className="h-4 w-4" />
                       Lihat E-Book Materi
                     </Link>
                     <Link
-                      href="/toefl#verifikasi"
+                      href="/cek-sertifikat"
                       className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                     >
                       <ShieldCheck className="h-4 w-4 text-emerald-600" />
@@ -273,6 +291,15 @@ export default async function HomePage() {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                   >
                     Katalog Kelas
+                  </Link>
+                )}
+                {features.enableExcelCourse && (
+                  <Link
+                    href="/kursus-excel"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 transition hover:bg-emerald-100"
+                  >
+                    <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
+                    Kursus Excel ({formatRupiah(excelPrice)})
                   </Link>
                 )}
               </div>
@@ -361,7 +388,7 @@ export default async function HomePage() {
                   {onlyToeflActive && (
                     <>
                       <Link
-                        href="/toefl/materi"
+                        href="/toefl?tab=ebook"
                         className="group flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition hover:border-brand-500 hover:bg-white"
                       >
                         <div className="flex items-start gap-3">
@@ -609,8 +636,10 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* 4. TOEFL Prediction & Kelas Online */}
-      {(features.enableToefl || features.enableOnlineClasses) && (
+      {/* 4. TOEFL Prediction, Kursus Excel & Kelas Online */}
+      {(features.enableToefl ||
+        features.enableExcelCourse ||
+        features.enableOnlineClasses) && (
         <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           {features.enableToefl && (
             <div className="overflow-hidden rounded-3xl border border-brand-200 bg-gradient-to-br from-slate-900 via-brand-900 to-slate-900 p-6 text-white shadow-lg sm:p-10">
@@ -653,18 +682,72 @@ export default async function HomePage() {
                     Mulai / Daftar TOEFL ({formatRupiah(toeflPrice)})
                   </Link>
                   <Link
-                    href="/toefl/materi"
+                    href="/toefl?tab=ebook"
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/20 lg:w-auto"
                   >
                     <BookOpen className="h-4 w-4" />
                     Baca E-Book Materi Belajar
                   </Link>
                   <Link
-                    href="/toefl#verifikasi"
+                    href="/cek-sertifikat"
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/20 lg:w-auto"
                   >
                     <ShieldCheck className="h-4 w-4" />
                     Verifikasi Sertifikat Digital
+                  </Link>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {features.enableExcelCourse && (
+            <div
+              className={`${
+                features.enableToefl ? "mt-8" : ""
+              } overflow-hidden rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950 p-6 text-white shadow-lg sm:p-10`}
+            >
+              <div className="grid items-center gap-8 lg:grid-cols-12">
+                <div className="lg:col-span-8">
+                  <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-semibold text-emerald-200">
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    Excel for Work &amp; Job Test Preparation
+                  </div>
+                  <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
+                    Kursus Excel untuk Tes Kerja &amp; Kantoran — {businessName}
+                  </h2>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-200">
+                    Siap menghadapi tes praktik Excel Admin, HR, dan Finance.
+                    Pelajari 5 modul terstruktur mulai dari Data Cleaning,
+                    VLOOKUP/XLOOKUP, SUMIFS, PivotTable Dashboard, hingga studi
+                    kasus gaji &amp; stok gudang dengan pemeriksa file{" "}
+                    <code>.xlsx</code> otomatis tanpa batas waktu.
+                  </p>
+                  <div className="mt-5 flex flex-wrap gap-3 text-xs text-slate-200">
+                    <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
+                      Biaya Program: <strong>{formatRupiah(excelPrice)}</strong>
+                    </span>
+                    <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
+                      Akses Seumur Hidup + 6 File .xlsx
+                    </span>
+                    <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
+                      Bonus 3 Template + 50 Rumus + Sertifikat PDF
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-3 lg:col-span-4 lg:items-end">
+                  <Link
+                    href="/kursus-excel"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 lg:w-auto"
+                  >
+                    <FileSpreadsheet className="h-4 w-4" />
+                    Lihat Kursus Excel ({formatRupiah(excelPrice)})
+                  </Link>
+                  <Link
+                    href="/kursus-excel/materi"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/20 lg:w-auto"
+                  >
+                    Masuk Portal Materi Peserta
                   </Link>
                 </div>
               </div>
@@ -819,7 +902,7 @@ export default async function HomePage() {
                 </p>
                 <div className="mt-6 flex flex-wrap gap-3">
                   <Link
-                    href="/toefl#verifikasi"
+                    href="/cek-sertifikat"
                     className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400"
                   >
                     <ShieldCheck className="h-4 w-4" />

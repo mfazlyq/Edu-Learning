@@ -1,5 +1,6 @@
 export interface FeatureFlags {
   enableToefl: boolean;
+  enableExcelCourse: boolean;
   enableWebSolutions: boolean;
   enableLmsServices: boolean;
   enableOnlineClasses: boolean;
@@ -7,6 +8,7 @@ export interface FeatureFlags {
 
 export const DEFAULT_FEATURE_FLAGS: FeatureFlags = {
   enableToefl: true,
+  enableExcelCourse: false,
   enableWebSolutions: false,
   enableLmsServices: false,
   enableOnlineClasses: false,
@@ -17,6 +19,8 @@ export function resolveFeatureFlags(
 ): FeatureFlags {
   return {
     enableToefl: setting?.enableToefl ?? DEFAULT_FEATURE_FLAGS.enableToefl,
+    enableExcelCourse:
+      setting?.enableExcelCourse ?? DEFAULT_FEATURE_FLAGS.enableExcelCourse,
     enableWebSolutions:
       setting?.enableWebSolutions ?? DEFAULT_FEATURE_FLAGS.enableWebSolutions,
     enableLmsServices:

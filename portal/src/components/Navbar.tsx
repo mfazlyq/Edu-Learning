@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { Menu, X, LogOut, LayoutDashboard } from "lucide-react";
+import { Menu, X, LogOut, LayoutDashboard, ChevronDown, ShieldCheck } from "lucide-react";
 import type { FeatureFlags } from "@/lib/features";
 
 interface NavbarProps {
@@ -25,10 +25,26 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
 
   const rawNavItems = [
     { href: "/", label: "Beranda", enabled: true },
+    { href: "/kategori", label: "Kategori", enabled: true },
+    { href: "/cek-sertifikat", label: "Cek Sertifikat", enabled: true },
+    { href: "/cek-pendaftaran", label: "Cek Status", enabled: true },
+  ];
+
+  const categoryQuickItems = [
     {
-      href: "/solusi-it",
-      label: "Web & Sistem",
-      enabled: features.enableWebSolutions,
+      href: "/toefl",
+      label: "TOEFL Prediction + E-Book",
+      enabled: features.enableToefl,
+    },
+    {
+      href: "/kursus-excel",
+      label: "Kursus Excel Tes Kerja",
+      enabled: features.enableExcelCourse,
+    },
+    {
+      href: "/kelas",
+      label: "Kelas Online",
+      enabled: features.enableOnlineClasses,
     },
     {
       href: "/lms",
@@ -36,35 +52,21 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
       enabled: features.enableLmsServices,
     },
     {
-      href: "/toefl",
-      label: "TOEFL Prediction",
-      enabled: features.enableToefl,
+      href: "/solusi-it",
+      label: "Web & Sistem IT",
+      enabled: features.enableWebSolutions,
     },
-    {
-      href: "/toefl/materi",
-      label: "E-Book Materi",
-      enabled: features.enableToefl,
-    },
-    {
-      href: "/kelas",
-      label: "Kelas Online",
-      enabled: features.enableOnlineClasses,
-    },
-    { href: "/cek-pendaftaran", label: "Cek Status", enabled: true },
-  ];
+  ].filter((item) => item.enabled || isAdmin);
 
   // Untuk pengunjung umum & non-admin, hanya tampilkan menu yang diaktifkan.
   const navItems = rawNavItems.filter((item) => item.enabled || isAdmin);
 
-  const canRegister = features.enableToefl || features.enableOnlineClasses;
-  const registerHref =
-    features.enableToefl && !features.enableOnlineClasses
-      ? "/daftar?serviceType=TOEFL_PREDICTION"
-      : "/daftar";
-  const registerLabel =
-    features.enableToefl && !features.enableOnlineClasses
-      ? "Daftar TOEFL"
-      : "Daftar Program";
+  const canRegister =
+    features.enableToefl ||
+    features.enableExcelCourse ||
+    features.enableOnlineClasses;
+  const registerHref = "/daftar";
+  const registerLabel = "Daftar";
 
   const isDenseNav = navItems.length > 5;
   const desktopFlexCls = isDenseNav ? "hidden xl:flex" : "hidden lg:flex";
@@ -100,28 +102,78 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
           </div>
         </Link>
 
-        <nav className={`${desktopFlexCls} min-w-0 items-center gap-0.5 xl:gap-1`}>
+        <nav className={`${desktopFlexCls} min-w-0 items-center gap-1`}>
           {navItems.map((item) => {
             const active =
-              item.href === "/" || item.href === "/toefl"
-                ? pathname === item.href
-                : pathname.startsWith(item.href);
+              item.href === "/"
+                ? pathname === "/"
+                : item.href === "/kategori"
+                  ? pathname.startsWith("/kategori") ||
+                    pathname.startsWith("/toefl") ||
+                    pathname.startsWith("/kursus-excel") ||
+                    pathname.startsWith("/kelas") ||
+                    pathname.startsWith("/lms") ||
+                    pathname.startsWith("/solusi-it")
+                  : pathname.startsWith(item.href);
+
+            if (item.href === "/kategori") {
+              return (
+                <div key={item.href} className="group relative">
+                  <Link
+                    href="/kategori"
+                    className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
+                      active
+                        ? "bg-brand-50 text-brand-700"
+                        : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    }`}
+                  >
+                    <span>Kategori</span>
+                    <ChevronDown className="h-3.5 w-3.5 text-slate-400 transition group-hover:rotate-180" />
+                  </Link>
+
+                  <div className="pointer-events-none invisible absolute left-0 top-full z-50 pt-1.5 opacity-0 transition group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100">
+                    <div className="w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                      <Link
+                        href="/kategori"
+                        className="block rounded-xl px-3 py-2 text-xs font-bold text-brand-700 hover:bg-brand-50"
+                      >
+                        Semua Kategori &amp; Course &rarr;
+                      </Link>
+                      <div className="my-1 border-t border-slate-100" />
+                      {categoryQuickItems.map((sub) => (
+                        <Link
+                          key={sub.href}
+                          href={sub.href}
+                          className="flex items-center justify-between rounded-xl px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-950"
+                        >
+                          <span>{sub.label}</span>
+                          {!sub.enabled && isAdmin && (
+                            <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                              Off
+                            </span>
+                          )}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-medium transition xl:px-3 xl:text-sm ${
+                className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
                   active
                     ? "bg-brand-50 text-brand-700"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
-                <span>{item.label}</span>
-                {!item.enabled && isAdmin && (
-                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                    Off
-                  </span>
+                {item.href === "/cek-sertifikat" && (
+                  <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
                 )}
+                <span>{item.label}</span>
               </Link>
             );
           })}
@@ -178,19 +230,39 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
         >
           <div className="flex flex-col gap-1">
             {navItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setOpen(false)}
-                className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
-              >
-                <span>{item.label}</span>
-                {!item.enabled && isAdmin && (
-                  <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
-                    Nonaktif
-                  </span>
+              <div key={item.href}>
+                <Link
+                  href={item.href}
+                  onClick={() => setOpen(false)}
+                  className="flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  <span>{item.label}</span>
+                  {!item.enabled && isAdmin && (
+                    <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                      Nonaktif
+                    </span>
+                  )}
+                </Link>
+                {item.href === "/kategori" && categoryQuickItems.length > 0 && (
+                  <div className="ml-4 mt-1 flex flex-col gap-0.5 border-l border-slate-200 pl-3">
+                    {categoryQuickItems.map((sub) => (
+                      <Link
+                        key={sub.href}
+                        href={sub.href}
+                        onClick={() => setOpen(false)}
+                        className="flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      >
+                        <span>{sub.label}</span>
+                        {!sub.enabled && isAdmin && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800">
+                            Off
+                          </span>
+                        )}
+                      </Link>
+                    ))}
+                  </div>
                 )}
-              </Link>
+              </div>
             ))}
             {(canRegister || isAdmin) && (
               <Link

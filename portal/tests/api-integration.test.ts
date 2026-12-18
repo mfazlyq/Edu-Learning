@@ -4,6 +4,8 @@ import { spawn, type ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import bcrypt from "bcryptjs";
+import ExcelJS from "exceljs";
+import JSZip from "jszip";
 import { PrismaClient } from "@prisma/client";
 
 function loadEnvFile(filePath: string) {
@@ -72,6 +74,9 @@ describe("Portal API Integration (PostgreSQL Test DB)", () => {
     await prisma.moodleSyncLog.deleteMany();
     await prisma.auditLog.deleteMany();
     await prisma.commissionLedger.deleteMany();
+    await prisma.excelTestimonial.deleteMany();
+    await prisma.excelCertificate.deleteMany();
+    await prisma.excelModuleProgress.deleteMany();
     await prisma.enrollment.deleteMany();
     await prisma.institutionLead.deleteMany();
     await prisma.lmsPackage.deleteMany();
@@ -1024,5 +1029,304 @@ describe("Portal API Integration (PostgreSQL Test DB)", () => {
       });
       assert.equal(att3.status, 409);
     }
+  });
+
+  it("Kursus Excel: toggle fitur, akses manual WA, unduh Modul 1 gratis, grader .xlsx otomatis, wajib testimoni, dan cek sertifikat", async () => {
+      // Default enableExcelCourse adalah false -> publik tidak melihat /kursus-excel di menu utama dan melihat halaman nonaktif
+      const hiddenSalesRes = await fetch(`${BASE_URL}/kursus-excel`);
+      assert.equal(hiddenSalesRes.status, 200);
+      const hiddenHtml = await hiddenSalesRes.text();
+      assert.match(hiddenHtml, /Sedang dalam Tahap Persiapan|segera hadir/i);
+
+      // Modul 1 gratis tanpa auth, Modul 2 & Bonus wajib terautentikasi
+      const dlFree = await fetch(`${BASE_URL}/api/excel/download?file=modul-1-data-cleaning.xlsx`);
+      assert.equal(dlFree.status, 200);
+      const dlLocked = await fetch(`${BASE_URL}/api/excel/download?file=modul-2-rumus-pencarian.xlsx`);
+      assert.equal(dlLocked.status, 401);
+
+      // Admin login & aktifkan Kursus Excel + buat akses manual peserta
+      const adminRes = await fetch(`${BASE_URL}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: adminEmail, password: adminPass }),
+      });
+      assert.equal(adminRes.status, 200);
+      const adminCookie = adminRes.headers.get("set-cookie")?.split(";")[0] || "";
+
+      const toggleOn = await fetch(`${BASE_URL}/api/admin/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ enableExcelCourse: true }),
+      });
+      assert.equal(toggleOn.status, 200);
+
+      // Sekarang halaman /kursus-excel aktif untuk umum dengan harga Rp49.999 & CTA WA 0812-9128-4040
+      const publicSalesRes = await fetch(`${BASE_URL}/kursus-excel`);
+      assert.equal(publicSalesRes.status, 200);
+      const salesHtml = await publicSalesRes.text();
+      assert.match(salesHtml, /Siap menghadapi tes Excel masuk kerja/);
+      assert.match(salesHtml, /49\.999/);
+      assert.match(salesHtml, /Video Pendamping/);
+      assert.match(salesHtml, /Halo Admin, saya mau daftar Kursus Excel Rp49\.999|wa\.me/);
+
+      // Halaman /daftar memiliki dropdown TOEFL (Rp89.999) dan Kursus Excel (Rp49.999), serta POST /api/enrollments memakai tarif Rp49.999
+      const daftarRes = await fetch(`${BASE_URL}/daftar`);
+      assert.equal(daftarRes.status, 200);
+      const daftarHtml = await daftarRes.text();
+      assert.match(daftarHtml, /89\.999/);
+      assert.match(daftarHtml, /49\.999/);
+
+      const publicExcelOrder = await fetch(`${BASE_URL}/api/enrollments`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          serviceType: "EXCEL_COURSE",
+          applicantName: "Budi Excel",
+          applicantEmail: "budi.excel.daftar@example.test",
+          applicantPhone: "081234567899",
+          applicantRole: "Pencari Kerja",
+          antiJokiAgreed: true,
+          privacyAgreed: true,
+        }),
+      });
+      assert.equal(publicExcelOrder.status, 201);
+      const publicExcelJson = await publicExcelOrder.json();
+      assert.equal(publicExcelJson.enrollment.amountDue, 49999);
+      assert.ok(publicExcelJson.enrollment.registrationCode.startsWith("EXL-"));
+
+      const manualEnroll = await fetch(`${BASE_URL}/api/excel/enroll`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({
+          applicantName: "Sinta Kusuma",
+          applicantEmail: "sinta.excel@example.test",
+          applicantPhone: "081291284040",
+          applicantRole: "Pencari Kerja",
+        }),
+      });
+      assert.equal(manualEnroll.status, 201);
+      const enrollJson = await manualEnroll.json();
+      const exCode = enrollJson.enrollment.registrationCode as string;
+      const exToken = enrollJson.lookupToken as string;
+      assert.ok(exCode.startsWith("EXL-"));
+
+      // Unduh modul 2 dan bonus memakai token peserta
+      const dlMod2 = await fetch(
+        `${BASE_URL}/api/excel/download?file=modul-2-rumus-pencarian.xlsx&code=${encodeURIComponent(exCode)}&token=${encodeURIComponent(exToken)}`
+      );
+      assert.equal(dlMod2.status, 200);
+      const dlBonus = await fetch(
+        `${BASE_URL}/api/excel/download?file=bonus-template-siap-pakai.xlsx&code=${encodeURIComponent(exCode)}&token=${encodeURIComponent(exToken)}`
+      );
+      assert.equal(dlBonus.status, 200);
+
+      // Siapkan 5 buffer jawaban .xlsx yang lulus
+      const dataDir = path.join(process.cwd(), "data", "excel-course");
+      const solvedBuffers: Record<number, Buffer> = {};
+      const loadForTest = async (fileName: string) => {
+        const wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(fs.readFileSync(path.join(dataDir, fileName)) as unknown as Parameters<ExcelJS.Workbook["xlsx"]["load"]>[0]);
+        wb.created = new Date();
+        wb.modified = new Date();
+        return wb;
+      };
+
+      // M1
+      {
+        const wb = await loadForTest("modul-1-data-cleaning.xlsx");
+        const ws = wb.getWorksheet("Data")!;
+        for (const r of [35, 36]) {
+          for (let c = 1; c <= 7; c++) ws.getRow(r).getCell(c).value = null;
+        }
+        for (let r = 5; r <= 34; r++) {
+          ws.getCell(`H${r}`).value = { formula: `PROPER(B${r})`, result: "Dewi Anggraini" };
+          ws.getCell(`I${r}`).value = { formula: `DATE(RIGHT(G${r},4),MID(G${r},4,2),LEFT(G${r},2))`, result: new Date(2025, 11, 5) };
+          ws.getCell(`J${r}`).value = { formula: `LEFT(B${r},FIND(" ",B${r})-1)`, result: "Dewi" };
+          ws.getCell(`K${r}`).value = { formula: `MID(B${r},FIND(" ",B${r})+1,50)`, result: "Anggraini" };
+          ws.getCell(`L${r}`).dataValidation = { type: "list", formulae: ['"Admin,HR,Finance,Operasional,Marketing"'] };
+        }
+        ws.addConditionalFormatting({
+          ref: "F5:F34",
+          rules: [
+            { type: "cellIs", operator: "greaterThan", priority: 1, formulae: [9000000], style: {} },
+            { type: "cellIs", operator: "lessThan", priority: 2, formulae: [5500000], style: {} },
+          ],
+        });
+        solvedBuffers[1] = Buffer.from(await wb.xlsx.writeBuffer());
+      }
+
+      // M2
+      {
+        const wb = await loadForTest("modul-2-rumus-pencarian.xlsx");
+        const tx = wb.getWorksheet("Transaksi")!;
+        tx.getCell("E5").value = { formula: 'IFNA(VLOOKUP(B5,\'Master Produk\'!$A$5:$C$12,2,FALSE),"Kode tidak ditemukan")', result: "Buku Catatan" };
+        tx.getCell("F5").value = { formula: 'VLOOKUP(B5,\'Master Produk\'!$A$5:$C$12,3,FALSE)', result: 84500 };
+        tx.getCell("G5").value = { formula: "C5*F5", result: 1183000 };
+        tx.getCell("H5").value = { formula: 'IFS(G5>=1000000,"Besar",G5>=500000,"Sedang",TRUE,"Kecil")', result: "Besar" };
+        tx.getCell("I5").value = { formula: 'XLOOKUP(B5,\'Master Produk\'!$A$5:$A$12,\'Master Produk\'!$B$5:$B$12)', result: "Buku Catatan" };
+        solvedBuffers[2] = Buffer.from(await wb.xlsx.writeBuffer());
+      }
+
+      // M3
+      {
+        const wb = await loadForTest("modul-3-agregasi-laporan.xlsx");
+        const ws = wb.getWorksheet("Data")!;
+        ws.getCell("H5").value = { formula: 'LEFT(B5,1)&MID(B5,FIND(" ",B5)+1,1)', result: "AP" };
+        ws.getCell("I5").value = { formula: 'DATEDIF(G5,TODAY(),"Y")', result: 1 };
+        ws.getCell("J5").value = { formula: "TRIM(B5)", result: "Andi Pratama" };
+        ws.getCell("K5").value = { formula: 'SUMIF($C$5:$C$44,"Admin",$E$5:$E$44)', result: 10000000 };
+        ws.getCell("K6").value = { formula: 'COUNTIF($C$5:$C$44,"Admin")', result: 8 };
+        ws.getCell("K7").value = { formula: 'AVERAGEIFS($F$5:$F$44,$C$5:$C$44,"Finance",$D$5:$D$44,"Jakarta")', result: 900000 };
+        ws.getCell("K8").value = { formula: 'SUMIFS($E$5:$E$44,$E$5:$E$44,">8000000")', result: 50000000 };
+        solvedBuffers[3] = Buffer.from(await wb.xlsx.writeBuffer());
+      }
+
+      // M4
+      {
+        const wb = await loadForTest("modul-4-pivottable-dashboard.xlsx");
+        wb.addWorksheet("Dashboard");
+        const zip = await JSZip.loadAsync(await wb.xlsx.writeBuffer());
+        zip.file("xl/tables/table1.xml", '<table id="1" name="Tabel1" ref="A4:F304"><tableColumns count="1"><tableColumn id="1" name="Tanggal"/></tableColumns></table>');
+        zip.file("xl/pivotTables/pivotTable1.xml", '<pivotTableDefinition name="Pivot1"/>');
+        zip.file("xl/pivotTables/pivotTable2.xml", '<pivotTableDefinition name="Pivot2"><dataField showDataAs="percentOfTotal"/></pivotTableDefinition>');
+        zip.file("xl/slicers/slicer1.xml", '<slicers><slicer name="Kota"/></slicers>');
+        zip.file("xl/charts/chart1.xml", "<c:chartSpace/>");
+        solvedBuffers[4] = await zip.generateAsync({ type: "nodebuffer" });
+      }
+
+      // M5
+      {
+        const wb = await loadForTest("modul-5-studi-kasus-tes-kerja.xlsx");
+        const gaji = wb.getWorksheet("Kasus Gaji")!;
+        const stok = wb.getWorksheet("Kasus Stok")!;
+        gaji.getCell("G5").value = { formula: "E5*25000", result: 475000 };
+        gaji.getCell("H5").value = { formula: "F5*100000", result: 300000 };
+        gaji.getCell("I5").value = { formula: "D5+G5-H5", result: 6225057 };
+        gaji.getCell("J5").value = { formula: 'IF(E5=22,"Lembur Layak","-")', result: "-" };
+        gaji.getCell("K5").value = { formula: 'SUMIF($C$5:$C$24,"Admin",$I$5:$I$24)', result: 12000000 };
+        gaji.getCell("K6").value = { formula: "AVERAGE($I$5:$I$24)", result: 6500000 };
+        stok.getCell("E5").value = { formula: 'IF(C5<D5,"Reorder","Aman")', result: "Aman" };
+        stok.getCell("F5").value = { formula: 'COUNTIF($E$5:$E$19,"Reorder")', result: 4 };
+        stok.addConditionalFormatting({
+          ref: "A5:E19",
+          rules: [{ type: "expression", priority: 1, formulae: ['$E5="Reorder"'], style: {} }],
+        });
+        solvedBuffers[5] = Buffer.from(await wb.xlsx.writeBuffer());
+      }
+
+      // Submit kelima modul via multipart/form-data
+      for (const modNum of [1, 2, 3, 4, 5]) {
+        const fd = new FormData();
+        fd.append("moduleNumber", String(modNum));
+        fd.append("enrollmentCode", exCode);
+        fd.append("accessToken", exToken);
+        fd.append(
+          "file",
+          new Blob([new Uint8Array(solvedBuffers[modNum])], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          }),
+          `modul-${modNum}-jawaban.xlsx`
+        );
+        const subRes = await fetch(`${BASE_URL}/api/excel/submit`, {
+          method: "POST",
+          body: fd,
+        });
+        assert.equal(subRes.status, 200);
+        const subJson = await subRes.json();
+        assert.deepEqual(
+          subJson.result.tasks.filter((t: { ok: boolean }) => !t.ok),
+          []
+        );
+        assert.equal(subJson.result.passed, true);
+        if (modNum < 5) {
+          assert.equal(subJson.allModulesPassed, false);
+        } else {
+          assert.equal(subJson.allModulesPassed, true);
+          assert.equal(subJson.requiresTestimonial, true);
+        }
+      }
+
+      // Klaim sertifikat sebelum mengisi testimoni wajib ditolak 409
+      const claimBeforeReview = await fetch(`${BASE_URL}/api/excel/certificate`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enrollmentCode: exCode, accessToken: exToken }),
+      });
+      assert.equal(claimBeforeReview.status, 409);
+
+      // Isi testimoni 1-5 bintang -> otomatis terbit sertifikat PDF
+      const reviewRes = await fetch(`${BASE_URL}/api/excel/testimonials`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enrollmentCode: exCode,
+          accessToken: exToken,
+          rating: 5,
+          comment: "Studi kasus payroll dan PivotTable sangat membantu persiapan tes Excel kerja!",
+        }),
+      });
+      assert.equal(reviewRes.status, 201);
+      const reviewJson = await reviewRes.json();
+      const certCode = reviewJson.certificate.certificateCode as string;
+      assert.match(certCode, /^EXCEL-\d{4}-[0-9A-F]{32}$/);
+
+      // Verifikasi sertifikat 1-kode berhasil
+      const verifyCertRes = await fetch(
+        `${BASE_URL}/api/excel/certificate?code=${encodeURIComponent(certCode)}`
+      );
+      assert.equal(verifyCertRes.status, 200);
+      const verifyCertJson = await verifyCertRes.json();
+      assert.equal(verifyCertJson.verified, true);
+      assert.equal(verifyCertJson.certificate.participantName, "Sinta Kusuma");
+
+      // Admin menyetujui testimoni Excel -> muncul di GET /api/excel/testimonials publik
+      const approveExcelRev = await fetch(`${BASE_URL}/api/excel/testimonials`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ id: reviewJson.testimonial.id, isApproved: true }),
+      });
+      assert.equal(approveExcelRev.status, 200);
+
+      const pubReviews = await fetch(`${BASE_URL}/api/excel/testimonials`);
+      assert.equal(pubReviews.status, 200);
+      const pubReviewsJson = await pubReviews.json();
+      assert.equal(pubReviewsJson.totalCount, 1);
+
+      // Ketika enableExcelCourse=true, /kategori menampilkan keduanya (/toefl dan /kursus-excel)
+      const kategoriActiveRes = await fetch(`${BASE_URL}/kategori`);
+      assert.equal(kategoriActiveRes.status, 200);
+      const kategoriActiveHtml = await kategoriActiveRes.text();
+      assert.ok(kategoriActiveHtml.includes('href="/toefl"'));
+      assert.ok(kategoriActiveHtml.includes('href="/kursus-excel"'));
+
+      // Kembalikan toggle enableExcelCourse: false untuk konsistensi default
+      await fetch(`${BASE_URL}/api/admin/settings`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({ enableExcelCourse: false }),
+      });
+
+      // Ketika enableExcelCourse=false, /kategori menyembunyikan /kursus-excel bagi publik
+      const kategoriHiddenRes = await fetch(`${BASE_URL}/kategori`);
+      assert.equal(kategoriHiddenRes.status, 200);
+      const kategoriHiddenHtml = await kategoriHiddenRes.text();
+      assert.ok(kategoriHiddenHtml.includes('href="/toefl"'));
+      assert.equal(kategoriHiddenHtml.includes('href="/kursus-excel"'), false);
+
+      const cekSertifRes = await fetch(`${BASE_URL}/cek-sertifikat`);
+      assert.equal(cekSertifRes.status, 200);
+      const cekSertifHtml = await cekSertifRes.text();
+      assert.match(cekSertifHtml, /Cek Keaslian Sertifikat/);
+
+      const toeflUnifiedRes = await fetch(`${BASE_URL}/toefl`);
+      assert.equal(toeflUnifiedRes.status, 200);
+      const toeflUnifiedHtml = await toeflUnifiedRes.text();
+      assert.match(toeflUnifiedHtml, /E-Book Panduan Belajar 5 Bab/);
+
+      const materiRedirectRes = await fetch(`${BASE_URL}/toefl/materi`, {
+        redirect: "manual",
+      });
+      assert.ok(materiRedirectRes.status === 307 || materiRedirectRes.status === 308);
+      assert.match(materiRedirectRes.headers.get("location") || "", /\/toefl\?tab=ebook/);
   });
 });

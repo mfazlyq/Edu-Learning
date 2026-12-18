@@ -11,6 +11,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   let enableWebSolutions = false;
   let enableLmsServices = false;
   let enableOnlineClasses = false;
+  let enableExcelCourse = false;
 
   try {
     const setting = await prisma.siteSetting.findUnique({
@@ -21,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     enableWebSolutions = flags.enableWebSolutions;
     enableLmsServices = flags.enableLmsServices;
     enableOnlineClasses = flags.enableOnlineClasses;
+    enableExcelCourse = flags.enableExcelCourse;
   } catch {
     // Fallback aman saat build tanpa koneksi DB
   }
@@ -40,14 +42,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             changeFrequency: "weekly" as const,
             priority: 0.9,
           },
-          {
-            url: `${SITE_URL}/toefl/materi`,
-            lastModified: now,
-            changeFrequency: "monthly" as const,
-            priority: 0.8,
-          },
         ]
       : []),
+    {
+      url: `${SITE_URL}/kategori`,
+      lastModified: now,
+      changeFrequency: "weekly",
+      priority: 0.85,
+    },
     ...(enableWebSolutions
       ? [
           {
@@ -78,6 +80,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           },
         ]
       : []),
+    ...(enableExcelCourse
+      ? [
+          {
+            url: `${SITE_URL}/kursus-excel`,
+            lastModified: now,
+            changeFrequency: "weekly" as const,
+            priority: 0.85,
+          },
+        ]
+      : []),
+    {
+      url: `${SITE_URL}/cek-sertifikat`,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
     {
       url: `${SITE_URL}/daftar`,
       lastModified: now,

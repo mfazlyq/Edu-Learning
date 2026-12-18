@@ -25,6 +25,8 @@ import PaymentFlowAndSlaSection from "@/components/PaymentFlowAndSlaSection";
 import ToeflDetailsAndFaqSection from "@/components/ToeflDetailsAndFaqSection";
 import ToeflSampleAndTestimonials from "@/components/ToeflSampleAndTestimonials";
 import ToeflTestimonialGateCard from "@/components/ToeflTestimonialGateCard";
+import ToeflEbookClient from "@/components/ToeflEbookClient";
+import type { EbookChapter } from "@/lib/toefl-ebook";
 import type { PublicTestimonialDto } from "@/lib/testimonials";
 import PaymentInstructionCard, {
   type PublicPaymentInfo,
@@ -146,12 +148,19 @@ interface ToeflExamClientProps {
     whatsappNumber?: string;
   };
   testimonials?: PublicTestimonialDto[];
+  businessName?: string;
+  isAdmin?: boolean;
+  ebookPreviewChapters?: EbookChapter[];
 }
 
 export default function ToeflPage({
   paymentSummary,
   testimonials = [],
+  businessName = "PT. Digilearn Technology Indonesia",
+  isAdmin = false,
+  ebookPreviewChapters = [],
 }: ToeflExamClientProps = {}) {
+  const [activeView, setActiveView] = useState<"exam" | "ebook">("exam");
   const [packs, setPacks] = useState<PublicExamPackMeta[]>([]);
   const [selectedPackId, setSelectedPackId] = useState<string>("");
   const [activePack, setActivePack] = useState<PublicExamPackMeta | null>(null);
@@ -345,7 +354,12 @@ export default function ToeflPage({
       void checkFinalTestAccess(regCodeParam, regTokenParam);
     }
 
+    const tabParam = params.get("tab")?.trim().toLowerCase() || "";
     const targetHash = window.location.hash?.replace(/^#/, "");
+    if (tabParam === "ebook" || targetHash === "ebook-materi") {
+      setActiveView("ebook");
+    }
+
     if (targetHash) {
       window.setTimeout(() => {
         document
@@ -737,22 +751,30 @@ export default function ToeflPage({
           <button
             type="button"
             onClick={() => {
+              setActiveView("exam");
               void loadPack("quick-sim");
-              document
-                .getElementById("paket-ujian")
-                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              window.setTimeout(() => {
+                document
+                  .getElementById("paket-ujian")
+                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }, 80);
             }}
             className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-950 hover:bg-amber-100"
           >
             Simulasi Gratis (15 Soal)
           </button>
-          <Link
-            href="/toefl/materi"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-2.5 text-xs font-bold text-brand-700 hover:bg-brand-100"
+          <button
+            type="button"
+            onClick={() => setActiveView((v) => (v === "ebook" ? "exam" : "ebook"))}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-4 py-2.5 text-xs font-bold transition ${
+              activeView === "ebook"
+                ? "border-brand-600 bg-brand-600 text-white"
+                : "border-brand-200 bg-brand-50 text-brand-700 hover:bg-brand-100"
+            }`}
           >
             <BookOpen className="h-4 w-4" />
             E-Book Materi (PDF)
-          </Link>
+          </button>
           <Link
             href="/daftar?serviceType=TOEFL_PREDICTION"
             className="rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-700"
@@ -773,7 +795,49 @@ export default function ToeflPage({
         </div>
       </div>
 
-      {!started && !result && (
+      {!started && !result && ebookPreviewChapters.length > 0 && (
+        <div
+          id="ebook-materi"
+          className="no-print mt-6 flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveView("exam")}
+            className={`rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
+              activeView === "exam"
+                ? "bg-slate-900 text-white shadow-sm"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            Ujian &amp; Simulasi TOEFL
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveView("ebook")}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold transition sm:text-sm ${
+              activeView === "ebook"
+                ? "bg-brand-600 text-white shadow-sm"
+                : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            <BookOpen className="h-4 w-4" />
+            E-Book Panduan Belajar 5 Bab (PDF)
+          </button>
+        </div>
+      )}
+
+      {!started && !result && activeView === "ebook" && ebookPreviewChapters.length > 0 && (
+        <div className="mt-4">
+          <ToeflEbookClient
+            businessName={businessName}
+            whatsappNumber={paymentSummary?.whatsappNumber || "6281291284040"}
+            isAdmin={isAdmin}
+            previewChapters={ebookPreviewChapters}
+          />
+        </div>
+      )}
+
+      {!started && !result && activeView === "exam" && (
         <div
           id="paket-ujian"
           className="no-print mt-8 scroll-mt-24 rounded-2xl border border-brand-200 bg-gradient-to-br from-brand-50 via-white to-slate-50 p-6 shadow-sm"
@@ -1081,13 +1145,17 @@ export default function ToeflPage({
                         <strong>{accessState.bestAttempt?.totalScore}</strong>).
                       </p>
                     )}
-                    <Link
-                      href="/toefl/materi"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveView("ebook");
+                        window.scrollTo({ top: 0, behavior: "smooth" });
+                      }}
                       className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-600 bg-white px-4 py-3 text-xs font-bold text-emerald-800 hover:bg-emerald-50"
                     >
                       <BookOpen className="h-4 w-4" />
                       Buka E-Book Materi 5 Bab (PDF)
-                    </Link>
+                    </button>
                   </div>
                 </div>
               )}
@@ -1156,7 +1224,7 @@ export default function ToeflPage({
         </div>
       )}
 
-      {!started && !result && (
+      {!started && !result && activeView === "exam" && (
         <div
           id="verifikasi"
           className="no-print mt-6 scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
@@ -1190,7 +1258,7 @@ export default function ToeflPage({
         </div>
       )}
 
-      {!started && !result && (
+      {!started && !result && activeView === "exam" && (
         <div className="no-print mt-8 space-y-8">
           <PaymentFlowAndSlaSection
             bankName={paymentSummary?.bankName || paymentInfo?.bankName || "BCA"}

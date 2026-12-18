@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveFeatureFlags } from "@/lib/features";
 import {
+  EXCEL_COURSE_PRICE_DEFAULT,
   TOEFL_PRICE_DEFAULT,
   buildWhatsAppUrl,
   formatRupiah,
@@ -18,9 +19,9 @@ import { SITE_PROFILE } from "@/lib/site-profile";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Daftar TOEFL Prediction Test | Digilearn",
+  title: "Daftar Pelatihan & Sertifikasi | Digilearn",
   description:
-    "Formulir pendaftaran TOEFL ITP Prediction Test Rp89.999 (2x kesempatan ujian + E-Book 5 bab) oleh PT. Digilearn Technology Indonesia via Transfer BCA dan QRIS.",
+    "Formulir pendaftaran TOEFL ITP Prediction Test (Rp89.999) dan Kursus Excel Tes Kerja (Rp49.999) PT. Digilearn Technology Indonesia via Transfer Bank BCA.",
 };
 
 export default async function DaftarPage({
@@ -57,7 +58,12 @@ export default async function DaftarPage({
   const features = resolveFeatureFlags(setting);
   const isAdmin = user?.role === "ADMIN";
 
-  if (!features.enableToefl && !features.enableOnlineClasses && !isAdmin) {
+  if (
+    !features.enableToefl &&
+    !features.enableExcelCourse &&
+    !features.enableOnlineClasses &&
+    !isAdmin
+  ) {
     return (
       <FeatureUnavailableView
         featureName="Pendaftaran Program"
@@ -81,17 +87,28 @@ export default async function DaftarPage({
 
   const allowClasses = features.enableOnlineClasses || isAdmin;
   const allowToefl = features.enableToefl || isAdmin;
+  const allowExcel = features.enableExcelCourse || isAdmin;
+
+  const isExcelInitial = params.serviceType === "EXCEL_COURSE" && allowExcel;
+  const initialFlowPrice = isExcelInitial
+    ? EXCEL_COURSE_PRICE_DEFAULT
+    : TOEFL_PRICE_DEFAULT;
 
   const quickWaDaftarUrl = buildWhatsAppUrl(
     whatsappNumber,
-    `Halo Admin ${businessName}, saya ingin mendaftar TOEFL ITP® Prediction Test (${formatRupiah(
-      TOEFL_PRICE_DEFAULT
-    )} — termasuk E-Book 5 Bab & 2x kesempatan tes). Mohon dibantu proses pendaftarannya.`
+    isExcelInitial
+      ? `Halo Admin, saya mau daftar Kursus Excel Rp49.999`
+      : `Halo Admin ${businessName}, saya ingin mendaftar pelatihan/sertifikasi (${formatRupiah(
+          initialFlowPrice
+        )}). Mohon dibantu proses pendaftarannya.`
   );
 
   return (
     <>
-      {!features.enableToefl && !features.enableOnlineClasses && isAdmin && (
+      {!features.enableToefl &&
+        !features.enableExcelCourse &&
+        !features.enableOnlineClasses &&
+        isAdmin && (
         <AdminPreviewBanner featureLabel="Formulir Pendaftaran (/daftar)" />
       )}
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
@@ -100,9 +117,10 @@ export default async function DaftarPage({
             Formulir Pendaftaran Peserta
           </h1>
           <p className="mt-2 text-sm text-slate-600">
-            {allowClasses
-              ? "Daftar kelas percobaan gratis, kelas reguler, request materi khusus, atau TOEFL ITP Prediction Test. Pembayaran diverifikasi manual via Transfer Bank BCA & lampiran bukti transfer ke WhatsApp Admin (QRIS dalam proses pengajuan)."
-              : "Daftar TOEFL ITP® Prediction Test bersertifikat PT. Digilearn Technology Indonesia (2x kesempatan ujian). Pembayaran sementara melalui Transfer Bank BCA atau langsung lewat Admin dengan melampirkan bukti transfer (QRIS masih dalam proses pengajuan)."}
+            Pilih program pelatihan yang tersedia (harga menyesuaikan otomatis
+            sesuai program pilihan Anda). Pembayaran sementara melalui Transfer
+            Bank BCA atau langsung lewat Admin dengan melampirkan bukti transfer
+            (QRIS masih dalam proses pengajuan).
           </p>
         </div>
 
@@ -134,7 +152,7 @@ export default async function DaftarPage({
             bankName={paymentInfo.bankName}
             bankAccountNumber={paymentInfo.bankAccountNumber}
             bankAccountName={paymentInfo.bankAccountName}
-            priceAmount={TOEFL_PRICE_DEFAULT}
+            priceAmount={null}
             compact
           />
         </div>
@@ -147,6 +165,7 @@ export default async function DaftarPage({
           initialRef={params.ref}
           allowClasses={allowClasses}
           allowToefl={allowToefl}
+          allowExcel={allowExcel}
         />
       </div>
     </>

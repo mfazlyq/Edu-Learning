@@ -71,12 +71,17 @@ export default function Footer({
               {features.enableToefl && (
                 <>
                   <li>
+                    <Link href="/kategori" className="hover:text-white">
+                      Semua Kategori Program &amp; Course
+                    </Link>
+                  </li>
+                  <li>
                     <Link href="/toefl" className="hover:text-white">
                       TOEFL ITP® Prediction Test
                     </Link>
                   </li>
                   <li>
-                    <Link href="/toefl/materi" className="hover:text-white">
+                    <Link href="/toefl?tab=ebook" className="hover:text-white">
                       E-Book Panduan Materi TOEFL (PDF)
                     </Link>
                   </li>
@@ -89,18 +94,23 @@ export default function Footer({
                   </Link>
                 </li>
               )}
+              {features.enableExcelCourse && (
+                <li>
+                  <Link href="/kursus-excel" className="hover:text-white">
+                    Kursus Excel untuk Tes Kerja
+                  </Link>
+                </li>
+              )}
               <li>
                 <Link href="/cek-pendaftaran" className="hover:text-white">
                   Cek Status Pendaftaran
                 </Link>
               </li>
-              {features.enableToefl && (
-                <li>
-                  <Link href="/toefl#verifikasi" className="hover:text-white">
-                    Verifikasi Sertifikat
-                  </Link>
-                </li>
-              )}
+              <li>
+                <Link href="/cek-sertifikat" className="hover:text-white">
+                  Verifikasi Sertifikat
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -139,7 +149,7 @@ export default function Footer({
                     rel="noopener noreferrer"
                     className="rounded-lg border border-slate-700 px-3 py-1.5 text-slate-200 transition hover:border-slate-500 hover:text-white"
                   >
-                    Instagram
+                    Instagram (@digilearntech.id)
                   </a>
                 )}
                 {SITE_PROFILE.contact.tiktokUrl && (

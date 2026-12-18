@@ -51,6 +51,7 @@ interface OverviewData {
     enableWebSolutions: boolean;
     enableLmsServices: boolean;
     enableOnlineClasses: boolean;
+    enableExcelCourse: boolean;
     targetLeads: number;
     targetTrials: number;
     targetPaid: number;
@@ -179,6 +180,18 @@ interface OverviewData {
     approvedAt: string | null;
     createdAt: string;
   }>;
+  excelTestimonials?: Array<{
+    id: string;
+    enrollmentCode: string;
+    participantName: string;
+    displayName: string;
+    participantRole: string | null;
+    rating: number;
+    comment: string;
+    isApproved: boolean;
+    approvedAt: string | null;
+    createdAt: string;
+  }>;
 }
 
 type TabKey =
@@ -229,6 +242,15 @@ export default function AdminDashboardClient({
   const [settingsDraft, setSettingsDraft] = useState<OverviewData["setting"] | null>(
     null
   );
+
+  // Manual Excel participant creator state
+  const [showExcelCreator, setShowExcelCreator] = useState(false);
+  const [excelName, setExcelName] = useState("");
+  const [excelEmail, setExcelEmail] = useState("");
+  const [excelPhone, setExcelPhone] = useState("");
+  const [excelRole, setExcelRole] = useState("Pencari Kerja");
+  const [excelNote, setExcelNote] = useState("");
+  const [excelCreating, setExcelCreating] = useState(false);
 
   const loadData = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -398,13 +420,20 @@ export default function AdminDashboardClient({
   }
 
   async function moderateTestimonial(
+    source: "TOEFL" | "EXCEL",
     id: string,
     payload: { isApproved?: boolean; action?: "DELETE" }
   ) {
-    const res = await fetch("/api/toefl/testimonials", {
+    const endpoint =
+      source === "EXCEL" ? "/api/excel/testimonials" : "/api/toefl/testimonials";
+    const bodyPayload =
+      source === "EXCEL" && payload.action === "DELETE"
+        ? { id, action: "delete" }
+        : { id, ...payload };
+    const res = await fetch(endpoint, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, ...payload }),
+      body: JSON.stringify(bodyPayload),
     });
     const json = await res.json();
     if (!res.ok) {
@@ -416,11 +445,47 @@ export default function AdminDashboardClient({
     } else {
       notify(
         payload.isApproved
-          ? "Testimoni disetujui dan langsung tayang di /toefl."
+          ? `Testimoni disetujui dan tayang di ${
+              source === "EXCEL" ? "/kursus-excel" : "/toefl"
+            }.`
           : "Testimoni disembunyikan dari tampilan publik."
       );
     }
     loadData(true);
+  }
+
+  async function handleCreateManualExcelAccess(e: React.FormEvent) {
+    e.preventDefault();
+    setExcelCreating(true);
+    try {
+      const res = await fetch("/api/excel/enroll", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          applicantName: excelName,
+          applicantEmail: excelEmail,
+          applicantPhone: excelPhone,
+          applicantRole: excelRole,
+          paymentProofNote: excelNote,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        notify(json.error || "Gagal menerbitkan akses Kursus Excel.");
+        return;
+      }
+      setExcelName("");
+      setExcelEmail("");
+      setExcelPhone("");
+      setExcelNote("");
+      setShowExcelCreator(false);
+      notify(
+        `Akses Kursus Excel terbit: ${json.enrollment?.registrationCode} (gunakan tombol Kirim WA).`
+      );
+      loadData(true);
+    } finally {
+      setExcelCreating(false);
+    }
   }
 
   async function markCommissionPaid(id: string) {
@@ -457,6 +522,7 @@ export default function AdminDashboardClient({
         enableWebSolutions: settingsDraft.enableWebSolutions,
         enableLmsServices: settingsDraft.enableLmsServices,
         enableOnlineClasses: settingsDraft.enableOnlineClasses,
+        enableExcelCourse: settingsDraft.enableExcelCourse,
         targetLeads: settingsDraft.targetLeads,
         targetTrials: settingsDraft.targetTrials,
         targetPaid: settingsDraft.targetPaid,
@@ -480,7 +546,8 @@ export default function AdminDashboardClient({
       | "enableToefl"
       | "enableWebSolutions"
       | "enableLmsServices"
-      | "enableOnlineClasses",
+      | "enableOnlineClasses"
+      | "enableExcelCourse",
     label: string,
     nextValue: boolean
   ) {
@@ -637,10 +704,11 @@ export default function AdminDashboardClient({
               Pengaturan Lengkap →
             </button>
           </div>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
             {(
               [
                 { field: "enableToefl", label: "TOEFL Prediction" },
+                { field: "enableExcelCourse", label: "Kursus Excel" },
                 { field: "enableWebSolutions", label: "Web & Sistem IT" },
                 { field: "enableLmsServices", label: "Layanan LMS" },
                 { field: "enableOnlineClasses", label: "Kelas Online" },
@@ -696,9 +764,11 @@ export default function AdminDashboardClient({
       {/* Tabs */}
       <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {(() => {
-          const pendingTestimonials = (data.toeflTestimonials || []).filter(
-            (item) => !item.isApproved
-          ).length;
+          const pendingTestimonials =
+            (data.toeflTestimonials || []).filter((item) => !item.isApproved)
+              .length +
+            (data.excelTestimonials || []).filter((item) => !item.isApproved)
+              .length;
           return [
             { key: "ENROLLMENTS", label: "Verifikasi Pembayaran & Peserta" },
             {
@@ -730,7 +800,87 @@ export default function AdminDashboardClient({
 
       {/* TAB 1: ENROLLMENTS */}
       {tab === "ENROLLMENTS" && (
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="mt-6 space-y-4">
+          <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-bold text-emerald-950">
+                  Aktifkan Akses Peserta Kursus Excel (Transfer WA Manual)
+                </h3>
+                <p className="text-xs text-emerald-900/80">
+                  Terbitkan Kode Akses &amp; Token `/kursus-excel/materi` (Rp 49.999) setelah peserta mengirim bukti transfer ke WhatsApp Admin.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowExcelCreator((v) => !v)}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-700"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                {showExcelCreator ? "Tutup Form" : "Buat Akses Kursus Excel"}
+              </button>
+            </div>
+
+            {showExcelCreator && (
+              <form
+                onSubmit={handleCreateManualExcelAccess}
+                className="mt-4 grid gap-3 border-t border-emerald-200 pt-4 sm:grid-cols-2 lg:grid-cols-5"
+              >
+                <input
+                  type="text"
+                  required
+                  value={excelName}
+                  onChange={(e) => setExcelName(e.target.value)}
+                  placeholder="Nama Lengkap Peserta"
+                  className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-slate-900"
+                />
+                <input
+                  type="email"
+                  required
+                  value={excelEmail}
+                  onChange={(e) => setExcelEmail(e.target.value)}
+                  placeholder="Email Peserta"
+                  className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-slate-900"
+                />
+                <input
+                  type="text"
+                  required
+                  value={excelPhone}
+                  onChange={(e) => setExcelPhone(e.target.value)}
+                  placeholder="No. WhatsApp (08...)"
+                  className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-slate-900"
+                />
+                <select
+                  value={excelRole}
+                  onChange={(e) => setExcelRole(e.target.value)}
+                  className="rounded-xl border border-emerald-300 bg-white px-3 py-2 text-xs text-slate-900"
+                >
+                  <option value="Pencari Kerja">Pencari Kerja</option>
+                  <option value="Fresh Graduate">Fresh Graduate</option>
+                  <option value="Staff Admin/HR/Finance">Staff Admin/HR/Finance</option>
+                  <option value="Mahasiswa">Mahasiswa</option>
+                  <option value="Siswa">Siswa</option>
+                  <option value="Umum">Umum</option>
+                </select>
+                <button
+                  type="submit"
+                  disabled={excelCreating}
+                  className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-60"
+                >
+                  {excelCreating ? "Membuat..." : "Terbitkan Kode & Token"}
+                </button>
+                <input
+                  type="text"
+                  value={excelNote}
+                  onChange={(e) => setExcelNote(e.target.value)}
+                  placeholder="Catatan bukti transfer BCA (opsional)"
+                  className="sm:col-span-2 lg:col-span-5 rounded-xl border border-emerald-200 bg-white px-3 py-2 text-xs text-slate-900"
+                />
+              </form>
+            )}
+          </div>
+
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h2 className="text-base font-bold text-slate-900">
             Daftar Pendaftaran & Verifikasi Transfer / QRIS Manual
           </h2>
@@ -806,11 +956,17 @@ export default function AdminDashboardClient({
                                         )}&regToken=${encodeURIComponent(
                                           en.accessToken!
                                         )}`
-                                      : `${origin}/cek-pendaftaran?code=${encodeURIComponent(
-                                          en.registrationCode
-                                        )}&token=${encodeURIComponent(
-                                          en.accessToken!
-                                        )}`;
+                                      : en.serviceType === "EXCEL_COURSE"
+                                        ? `${origin}/kursus-excel/materi?code=${encodeURIComponent(
+                                            en.registrationCode
+                                          )}&token=${encodeURIComponent(
+                                            en.accessToken!
+                                          )}`
+                                        : `${origin}/cek-pendaftaran?code=${encodeURIComponent(
+                                            en.registrationCode
+                                          )}&token=${encodeURIComponent(
+                                            en.accessToken!
+                                          )}`;
                                   return `Halo ${en.applicantName}, akses ${
                                     SERVICE_TYPE_LABELS[en.serviceType] ||
                                     en.serviceType
@@ -964,13 +1120,24 @@ export default function AdminDashboardClient({
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
       {/* TAB 2: TESTIMONIALS */}
       {tab === "TESTIMONIALS" &&
         (() => {
-          const allTestimonials = data.toeflTestimonials || [];
+          const toeflList = (data.toeflTestimonials || []).map((t) => ({
+            ...t,
+            source: "TOEFL" as const,
+          }));
+          const excelList = (data.excelTestimonials || []).map((t) => ({
+            ...t,
+            totalScoreSnapshot: null as number | null,
+            packId: "kursus-excel",
+            source: "EXCEL" as const,
+          }));
+          const allTestimonials = [...excelList, ...toeflList];
           const approvedList = allTestimonials.filter((t) => t.isApproved);
           const pendingList = allTestimonials.filter((t) => !t.isApproved);
           const avgStars =
@@ -1037,7 +1204,7 @@ export default function AdminDashboardClient({
                   <div className="mt-4 space-y-3">
                     {allTestimonials.map((item) => (
                       <div
-                        key={item.id}
+                        key={`${item.source}-${item.id}`}
                         className={`flex flex-wrap items-start justify-between gap-4 rounded-xl border p-4 text-xs ${
                           item.isApproved
                             ? "border-emerald-200 bg-emerald-50/30"
@@ -1046,6 +1213,15 @@ export default function AdminDashboardClient({
                       >
                         <div className="max-w-2xl space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
+                                item.source === "EXCEL"
+                                  ? "bg-emerald-900 text-white"
+                                  : "bg-blue-900 text-white"
+                              }`}
+                            >
+                              {item.source === "EXCEL" ? "EXCEL" : "TOEFL"}
+                            </span>
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
                                 item.isApproved
@@ -1098,7 +1274,7 @@ export default function AdminDashboardClient({
                           <button
                             type="button"
                             onClick={() =>
-                              moderateTestimonial(item.id, {
+                              moderateTestimonial(item.source, item.id, {
                                 isApproved: !item.isApproved,
                               })
                             }
@@ -1115,7 +1291,9 @@ export default function AdminDashboardClient({
                           <button
                             type="button"
                             onClick={() =>
-                              moderateTestimonial(item.id, { action: "DELETE" })
+                              moderateTestimonial(item.source, item.id, {
+                                action: "DELETE",
+                              })
                             }
                             className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2.5 py-1.5 font-semibold text-red-700 hover:bg-red-50"
                           >
@@ -1490,7 +1668,7 @@ export default function AdminDashboardClient({
               </span>
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               {(
                 [
                   {
@@ -1498,6 +1676,12 @@ export default function AdminDashboardClient({
                     label: "TOEFL Prediction",
                     href: "/toefl",
                     desc: "Ujian simulasi, skor, token & verifikasi sertifikat",
+                  },
+                  {
+                    field: "enableExcelCourse",
+                    label: "Kursus Excel",
+                    href: "/kursus-excel",
+                    desc: "Kursus 5 modul tes kerja, tugas .xlsx & sertifikat",
                   },
                   {
                     field: "enableWebSolutions",

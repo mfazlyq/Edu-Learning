@@ -23,6 +23,7 @@ model SiteSetting {
   enableWebSolutions            Boolean  @default(false)
   enableLmsServices             Boolean  @default(false)
   enableOnlineClasses           Boolean  @default(false)
+  enableExcelCourse             Boolean  @default(false)
   targetLeads                   Int      @default(100)
   targetTrials                  Int      @default(40)
   targetPaid                    Int      @default(15)
@@ -194,6 +195,47 @@ model ToeflTestimonial {
   isApproved         Boolean   @default(false)
   approvedAt         DateTime?
   createdAt          DateTime  @default(now())
+
+  @@index([isApproved, createdAt])
+}
+
+model ExcelModuleProgress {
+  id             String   @id @default(cuid())
+  enrollmentCode String
+  moduleNumber   Int
+  score          Int
+  passed         Boolean  @default(false)
+  feedbackJson   String
+  attemptsCount  Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([enrollmentCode, moduleNumber])
+  @@index([enrollmentCode])
+}
+
+model ExcelCertificate {
+  id               String   @id @default(cuid())
+  certificateCode  String   @unique
+  verificationHash String?  @unique
+  enrollmentCode   String   @unique
+  participantName  String
+  participantEmail String
+  averageScore     Int
+  completedAt      DateTime @default(now())
+}
+
+model ExcelTestimonial {
+  id              String    @id @default(cuid())
+  enrollmentCode  String    @unique
+  participantName String
+  displayName     String
+  participantRole String?
+  rating          Int
+  comment         String
+  isApproved      Boolean   @default(false)
+  approvedAt      DateTime?
+  createdAt       DateTime  @default(now())
 
   @@index([isApproved, createdAt])
 }

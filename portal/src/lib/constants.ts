@@ -66,6 +66,7 @@ export const SERVICE_TYPE_LABELS: Record<string, string> = {
   FREE_TRIAL: "Kelas Percobaan Gratis",
   CUSTOM_REQUEST: "Request Topik Khusus",
   TOEFL_PREDICTION: "TOEFL ITP Prediction Test",
+  EXCEL_COURSE: "Kursus Excel (Tes Kerja & Kantoran)",
 };
 
 export const PAYMENT_STATUS_LABELS: Record<
@@ -112,6 +113,7 @@ export const COURSE_CATEGORIES = [
 ] as const;
 
 export const TOEFL_PRICE_DEFAULT = 89999;
+export const EXCEL_COURSE_PRICE_DEFAULT = 49999;
 
 export interface ToeflQuestion {
   id: string;

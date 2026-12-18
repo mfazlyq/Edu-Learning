@@ -9,7 +9,7 @@ import {
   SERVICE_TYPE_LABELS,
   formatRupiah,
 } from "@/lib/constants";
-import { Award, ExternalLink, Eye, EyeOff, Search } from "lucide-react";
+import { Award, ExternalLink, Eye, EyeOff, FileSpreadsheet, Search } from "lucide-react";
 import PaymentInstructionCard, {
   type PublicPaymentInfo,
 } from "@/components/PaymentInstructionCard";
@@ -46,6 +46,13 @@ interface ToeflQuotaInfo {
   bestScore: number | null;
 }
 
+interface ExcelSummaryInfo {
+  passedModules: number;
+  totalModules: number;
+  certificateCode: string | null;
+  averageScore: number | null;
+}
+
 function CekPendaftaranContent() {
   const searchParams = useSearchParams();
   const initialCode = searchParams.get("code") || "";
@@ -58,6 +65,7 @@ function CekPendaftaranContent() {
   const [error, setError] = useState("");
   const [enrollment, setEnrollment] = useState<EnrollmentDetail | null>(null);
   const [toeflQuota, setToeflQuota] = useState<ToeflQuotaInfo | null>(null);
+  const [excelSummary, setExcelSummary] = useState<ExcelSummaryInfo | null>(null);
   const [paymentInfo, setPaymentInfo] = useState<PublicPaymentInfo | null>(null);
 
   const [proofNote, setProofNote] = useState("");
@@ -80,12 +88,14 @@ function CekPendaftaranContent() {
       if (!res.ok) {
         setEnrollment(null);
         setToeflQuota(null);
+        setExcelSummary(null);
         setError(
           data.error || "Pendaftaran tidak ditemukan atau token tidak valid."
         );
       } else {
         setEnrollment(data.enrollment);
         setToeflQuota(data.toeflQuota || null);
+        setExcelSummary(data.excelSummary || null);
         setPaymentInfo(data.paymentInfo);
         setPaymentMethod(data.enrollment.paymentMethod || "TRANSFER");
       }
@@ -166,7 +176,7 @@ function CekPendaftaranContent() {
           type="text"
           value={code}
           onChange={(e) => setCode(e.target.value)}
-          placeholder="Kode pendaftaran (EDU-...)"
+          placeholder="Kode pendaftaran (EDU-... / EXL-...)"
           className="sm:col-span-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 font-mono text-sm uppercase focus:border-brand-500 focus:outline-none"
         />
         <div className="relative sm:col-span-2">
@@ -242,7 +252,9 @@ function CekPendaftaranContent() {
               <p className="font-semibold text-slate-900">
                 {enrollment.course?.title ||
                   enrollment.requestedTopic ||
-                  "TOEFL ITP Prediction"}
+                  (enrollment.serviceType === "EXCEL_COURSE"
+                    ? "Kursus Excel untuk Tes Kerja & Kantoran"
+                    : "TOEFL ITP Prediction")}
               </p>
             </div>
             <div>
@@ -332,6 +344,49 @@ function CekPendaftaranContent() {
                 </div>
               </div>
             )}
+
+          {canAccessClass && enrollment.serviceType === "EXCEL_COURSE" && (
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-emerald-950">
+                    <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
+                    Akses Portal Belajar Kursus Excel Aktif (Seumur Hidup)
+                  </h3>
+                  <p className="mt-1 text-xs text-emerald-800">
+                    Progres Modul Lulus:{" "}
+                    <strong>
+                      {excelSummary?.passedModules ?? 0}/
+                      {excelSummary?.totalModules ?? 5}
+                    </strong>
+                    {excelSummary?.certificateCode
+                      ? ` · Sertifikat Terbit (${excelSummary.certificateCode})`
+                      : " · Video & 6 file latihan .xlsx siap diakses"}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Link
+                    href={`/kursus-excel/materi?code=${encodeURIComponent(
+                      enrollment.registrationCode
+                    )}&token=${encodeURIComponent(token.trim())}`}
+                    className="rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
+                  >
+                    Masuk Portal Belajar Excel &rarr;
+                  </Link>
+                  {excelSummary?.certificateCode && (
+                    <Link
+                      href={`/cek-sertifikat?code=${encodeURIComponent(
+                        excelSummary.certificateCode
+                      )}`}
+                      className="rounded-xl border border-emerald-600 bg-white px-4 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      Lihat Sertifikat PDF
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {!canAccessClass && enrollment.amountDue > 0 && (
             <div className="space-y-4">

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveFeatureFlags } from "@/lib/features";
 import { TOEFL_FAQS } from "@/lib/site-profile";
+import { TOEFL_EBOOK_CHAPTERS } from "@/lib/toefl-ebook";
 import ToeflExamClient from "@/components/ToeflExamClient";
 import FeatureUnavailableView, {
   AdminPreviewBanner,
@@ -79,6 +80,22 @@ export default async function ToeflPage() {
     createdAt: t.createdAt.toISOString(),
   }));
 
+  const ebookPreviewChapters = TOEFL_EBOOK_CHAPTERS.map((ch) =>
+    ch.isPublicPreview
+      ? ch
+      : {
+          id: ch.id,
+          number: ch.number,
+          title: ch.title,
+          subtitle: ch.subtitle,
+          readingMinutes: ch.readingMinutes,
+          isPublicPreview: false,
+          objectives: ch.objectives,
+          concepts: [],
+          drills: [],
+        }
+  );
+
   return (
     <>
       <script
@@ -93,6 +110,9 @@ export default async function ToeflPage() {
       <ToeflExamClient
         paymentSummary={paymentSummary}
         testimonials={approvedTestimonials}
+        businessName={businessName}
+        isAdmin={isAdmin}
+        ebookPreviewChapters={ebookPreviewChapters}
       />
     </>
   );
