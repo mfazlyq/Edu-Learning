@@ -18,9 +18,23 @@ export const metadata: Metadata = {
 };
 
 export default async function ToeflPage() {
-  const [setting, user] = await Promise.all([
+  const [setting, user, approvedTestimonialsRaw] = await Promise.all([
     prisma.siteSetting.findUnique({ where: { id: "default" } }),
     getCurrentUser(),
+    prisma.toeflTestimonial.findMany({
+      where: { isApproved: true },
+      select: {
+        id: true,
+        displayName: true,
+        participantRole: true,
+        rating: true,
+        comment: true,
+        totalScoreSnapshot: true,
+        createdAt: true,
+      },
+      orderBy: { createdAt: "desc" },
+      take: 24,
+    }),
   ]);
 
   const businessName =
@@ -60,6 +74,11 @@ export default async function ToeflPage() {
     })),
   };
 
+  const approvedTestimonials = approvedTestimonialsRaw.map((t) => ({
+    ...t,
+    createdAt: t.createdAt.toISOString(),
+  }));
+
   return (
     <>
       <script
@@ -71,7 +90,10 @@ export default async function ToeflPage() {
       {!features.enableToefl && isAdmin && (
         <AdminPreviewBanner featureLabel="TOEFL ITP® Prediction Test (/toefl)" />
       )}
-      <ToeflExamClient paymentSummary={paymentSummary} />
+      <ToeflExamClient
+        paymentSummary={paymentSummary}
+        testimonials={approvedTestimonials}
+      />
     </>
   );
 }

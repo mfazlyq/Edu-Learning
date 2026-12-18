@@ -1,9 +1,46 @@
-import { Award, CheckCircle2, FileImage, ShieldCheck } from "lucide-react";
-import { SITE_PROFILE } from "@/lib/site-profile";
+"use client";
 
-export default function ToeflSampleAndTestimonials() {
+import { useState } from "react";
+import {
+  Award,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  FileImage,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
+import { SITE_PROFILE } from "@/lib/site-profile";
+import type { PublicTestimonialDto } from "@/lib/testimonials";
+
+const TESTIMONIALS_PER_SLIDE = 6;
+
+interface ToeflSampleAndTestimonialsProps {
+  testimonials?: PublicTestimonialDto[];
+}
+
+export default function ToeflSampleAndTestimonials({
+  testimonials = [],
+}: ToeflSampleAndTestimonialsProps) {
+  const [slideIndex, setSlideIndex] = useState(0);
   const sampleImagePath = SITE_PROFILE.sampleCertificate.imagePath;
-  const testimonials = SITE_PROFILE.testimonials;
+  const averageRating =
+    testimonials.length > 0
+      ? (
+          testimonials.reduce((acc, item) => acc + item.rating, 0) /
+          testimonials.length
+        ).toFixed(1)
+      : null;
+
+  const totalSlides = Math.max(
+    1,
+    Math.ceil(testimonials.length / TESTIMONIALS_PER_SLIDE)
+  );
+  const safeSlide = Math.min(slideIndex, totalSlides - 1);
+  const visibleTestimonials = testimonials.slice(
+    safeSlide * TESTIMONIALS_PER_SLIDE,
+    (safeSlide + 1) * TESTIMONIALS_PER_SLIDE
+  );
 
   return (
     <div className="space-y-8">
@@ -80,35 +117,123 @@ export default function ToeflSampleAndTestimonials() {
         </div>
       </section>
 
-      {/* Section Testimoni: hanya tampil jika data testimoni nyata tersedia (tidak pernah membuat testimoni palsu) */}
+      {/* Section Testimoni: hanya tampil jika data testimoni nyata yang disetujui Admin tersedia */}
       {testimonials.length > 0 && (
         <section
           aria-labelledby="testimoni-heading"
           className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7"
         >
-          <h2
-            id="testimoni-heading"
-            className="text-xl font-extrabold text-slate-900"
-          >
-            Testimoni Peserta
-          </h2>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {testimonials.map((t) => (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <h2
+                id="testimoni-heading"
+                className="text-xl font-extrabold text-slate-900"
+              >
+                Testimoni Peserta Terverifikasi
+              </h2>
+              <p className="mt-1 text-xs text-slate-500">
+                Ulasan asli dari peserta yang telah menyelesaikan TOEFL ITP®
+                Prediction Test di digilearn.id.
+              </p>
+            </div>
+            {averageRating && (
+              <div className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-950">
+                <Star className="h-4 w-4 fill-amber-400 text-amber-500" />
+                <span>
+                  {averageRating} / 5.0 ({testimonials.length} ulasan)
+                </span>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {visibleTestimonials.map((t) => (
               <blockquote
                 key={t.id}
                 className="flex flex-col justify-between rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs leading-relaxed text-slate-700"
               >
-                <p>&ldquo;{t.quote}&rdquo;</p>
+                <div>
+                  <div
+                    className="mb-2 flex items-center gap-0.5"
+                    aria-label={`Rating ${t.rating} dari 5 bintang`}
+                  >
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <Star
+                        key={star}
+                        className={`h-3.5 w-3.5 ${
+                          star <= t.rating
+                            ? "fill-amber-400 text-amber-500"
+                            : "text-slate-300"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <p>&ldquo;{t.comment}&rdquo;</p>
+                </div>
                 <footer className="mt-3 border-t border-slate-200 pt-2">
-                  <p className="font-bold text-slate-900">{t.name}</p>
+                  <p className="font-bold text-slate-900">{t.displayName}</p>
                   <p className="text-slate-500">
-                    {t.role}
-                    {t.scoreSummary ? ` · ${t.scoreSummary}` : ""}
+                    {t.participantRole || "Peserta"}
+                    {t.totalScoreSnapshot
+                      ? ` · Skor ${t.totalScoreSnapshot}`
+                      : ""}
                   </p>
                 </footer>
               </blockquote>
             ))}
           </div>
+
+          {totalSlides > 1 && (
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+              <p className="text-xs text-slate-500">
+                Slide {safeSlide + 1} dari {totalSlides} (maks.{" "}
+                {TESTIMONIALS_PER_SLIDE} testimoni per halaman)
+              </p>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSlideIndex((prev) =>
+                      prev <= 0 ? totalSlides - 1 : prev - 1
+                    )
+                  }
+                  aria-label="Slide testimoni sebelumnya"
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  Sebelumnya
+                </button>
+                <div className="flex items-center gap-1.5">
+                  {Array.from({ length: totalSlides }).map((_, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setSlideIndex(idx)}
+                      aria-label={`Pilih slide testimoni ${idx + 1}`}
+                      className={`h-2.5 rounded-full transition-all ${
+                        idx === safeSlide
+                          ? "w-6 bg-brand-600"
+                          : "w-2.5 bg-slate-300 hover:bg-slate-400"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSlideIndex((prev) =>
+                      prev >= totalSlides - 1 ? 0 : prev + 1
+                    )
+                  }
+                  aria-label="Slide testimoni berikutnya"
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Berikutnya
+                  <ChevronRight className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       )}
     </div>

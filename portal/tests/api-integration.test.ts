@@ -75,6 +75,7 @@ describe("Portal API Integration (PostgreSQL Test DB)", () => {
     await prisma.enrollment.deleteMany();
     await prisma.institutionLead.deleteMany();
     await prisma.lmsPackage.deleteMany();
+    await prisma.toeflTestimonial.deleteMany();
     await prisma.toeflAttempt.deleteMany();
     await prisma.course.deleteMany();
     await prisma.user.deleteMany();
@@ -841,6 +842,91 @@ describe("Portal API Integration (PostgreSQL Test DB)", () => {
       assert.equal(att1Json.attempt.isPreviewOnly, false);
       assert.equal(att1Json.attemptQuota.attemptsUsed, 1);
       assert.equal(att1Json.attemptQuota.lockedPackId, "final-test-1");
+      // Opsi A: sebelum testimoni diisi, token verifikasi ditahan di server
+      assert.equal(att1Json.requiresTestimonial, true);
+      assert.equal(att1Json.hasTestimonial, false);
+      assert.equal(att1Json.verificationToken, "");
+
+      const preTestiAccess = await fetch(`${BASE_URL}/api/toefl/access`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ registrationCode: regCode, accessToken: regToken }),
+      });
+      assert.equal(preTestiAccess.status, 200);
+      const preTestiJson = await preTestiAccess.json();
+      assert.equal(preTestiJson.requiresTestimonial, true);
+      assert.equal(preTestiJson.bestVerificationToken, "");
+
+      // Validasi testimoni menolak rating di luar 1-5 atau komentar terlalu singkat
+      const badRating = await fetch(`${BASE_URL}/api/toefl/testimonials`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enrollmentCode: regCode,
+          accessToken: regToken,
+          rating: 6,
+          comment: "Sangat membantu persiapan ujian TOEFL.",
+        }),
+      });
+      assert.equal(badRating.status, 400);
+
+      const shortComment = await fetch(`${BASE_URL}/api/toefl/testimonials`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enrollmentCode: regCode,
+          accessToken: regToken,
+          rating: 5,
+          comment: "Bagus",
+        }),
+      });
+      assert.equal(shortComment.status, 400);
+
+      // Kirim testimoni valid -> membuka sertifikat & masuk antrean moderasi Pending
+      const submitTesti = await fetch(`${BASE_URL}/api/toefl/testimonials`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enrollmentCode: regCode,
+          accessToken: regToken,
+          rating: 5,
+          comment:
+            "Audio Listening sangat jernih dan skor sertifikat langsung bisa diunduh.",
+        }),
+      });
+      assert.equal(submitTesti.status, 201);
+      const testiJson = await submitTesti.json();
+      assert.equal(testiJson.requiresTestimonial, false);
+      assert.equal(testiJson.hasTestimonial, true);
+      assert.equal(testiJson.testimonial.isApproved, false);
+      assert.equal(testiJson.testimonial.displayName, "Rina T.");
+      const unlockedVerificationToken = testiJson.verificationToken as string;
+      assert.ok(unlockedVerificationToken.length >= 24);
+
+      // Sebelum disetujui Admin, publik belum menampilkan testimoni Pending
+      const pubPendingRes = await fetch(`${BASE_URL}/api/toefl/testimonials`);
+      assert.equal(pubPendingRes.status, 200);
+      const pubPendingJson = await pubPendingRes.json();
+      assert.equal(pubPendingJson.testimonials.length, 0);
+
+      // Admin menyetujui testimoni -> langsung tampil di publik dengan nama inisial
+      const approveTesti = await fetch(`${BASE_URL}/api/toefl/testimonials`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Cookie: adminCookie },
+        body: JSON.stringify({
+          id: testiJson.testimonial.id,
+          isApproved: true,
+        }),
+      });
+      assert.equal(approveTesti.status, 200);
+
+      const pubApprovedRes = await fetch(`${BASE_URL}/api/toefl/testimonials`);
+      assert.equal(pubApprovedRes.status, 200);
+      const pubApprovedJson = await pubApprovedRes.json();
+      assert.equal(pubApprovedJson.testimonials.length, 1);
+      assert.equal(pubApprovedJson.testimonials[0].displayName, "Rina T.");
+      assert.equal(pubApprovedJson.testimonials[0].rating, 5);
+      assert.equal("enrollmentCode" in pubApprovedJson.testimonials[0], false);
 
       // Saat masih ada sisa kuota 1/2, pendaftaran ulang dengan email yang sama tetap ditolak 409
       const midDupRes = await fetch(`${BASE_URL}/api/enrollments`, {
@@ -870,7 +956,7 @@ describe("Portal API Integration (PostgreSQL Test DB)", () => {
       });
       assert.equal(diffPack.status, 400);
 
-      // Kesempatan 2 paket sama (final-test-1) dengan skor lebih rendah (0 benar) -> bestAttempt tetap skor #1
+      // Kesempatan 2 paket sama (final-test-1) dengan skor lebih rendah (0 benar) -> langsung buka tanpa wajib isi testimoni ulang
       const att2 = await fetch(`${BASE_URL}/api/toefl`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -885,10 +971,12 @@ describe("Portal API Integration (PostgreSQL Test DB)", () => {
       const att2Json = await att2.json();
       assert.equal(att2Json.attemptQuota.attemptsUsed, 2);
       assert.equal(att2Json.attemptQuota.attemptsRemaining, 0);
+      assert.equal(att2Json.requiresTestimonial, false);
+      assert.equal(att2Json.hasTestimonial, true);
       assert.ok(att2Json.bestAttempt.totalScore >= att2Json.attempt.totalScore);
       assert.equal(att2Json.bestAttempt.certificateCode, att1Json.attempt.certificateCode);
       // Token sertifikat terbaik #1 tidak berubah walau kesempatan #2 skor lebih rendah
-      assert.equal(att2Json.verificationToken, att1Json.verificationToken);
+      assert.equal(att2Json.verificationToken, unlockedVerificationToken);
 
       // Cek akses ulang berkali-kali tidak memutar/merusak token verifikasi PDF lama
       const reAccess = await fetch(`${BASE_URL}/api/toefl/access`, {
@@ -898,12 +986,13 @@ describe("Portal API Integration (PostgreSQL Test DB)", () => {
       });
       assert.equal(reAccess.status, 200);
       const reAccessJson = await reAccess.json();
-      assert.equal(reAccessJson.bestVerificationToken, att1Json.verificationToken);
+      assert.equal(reAccessJson.bestVerificationToken, unlockedVerificationToken);
+      assert.equal(reAccessJson.requiresTestimonial, false);
 
       const verifyOldPdf = await fetch(
         `${BASE_URL}/api/toefl?code=${encodeURIComponent(
           att1Json.attempt.certificateCode
-        )}&token=${encodeURIComponent(att1Json.verificationToken)}`
+        )}&token=${encodeURIComponent(unlockedVerificationToken)}`
       );
       assert.equal(verifyOldPdf.status, 200);
 

@@ -1,13 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import {
-  decryptAdminToken,
-  encryptAdminToken,
-  generateLookupToken,
-  getCurrentUser,
-  hashLookupToken,
-  verifyLookupToken,
-} from "@/lib/auth";
+import { getCurrentUser, verifyLookupToken } from "@/lib/auth";
+import { resolveBestAttemptAndGate } from "@/lib/toefl-server";
 import { maskEmail } from "@/lib/dto";
 import {
   checkRateLimitAsync,
@@ -105,13 +99,13 @@ export async function POST(req: Request) {
       });
     }
 
-    const attempts = await prisma.toeflAttempt.findMany({
-      where: {
-        enrollmentCode: enrollment.registrationCode,
-        isPreviewOnly: false,
-      },
-      orderBy: [{ attemptNumber: "asc" }, { completedAt: "asc" }],
-    });
+    const {
+      attempts,
+      bestAttempt: bestAttemptRecord,
+      bestVerificationToken: rawBestToken,
+      hasTestimonial,
+      requiresTestimonial,
+    } = await resolveBestAttemptAndGate(prisma, enrollment.registrationCode);
 
     const attemptsUsed = attempts.length;
     const maxAttempts = enrollment.toeflMaxAttempts;
@@ -119,32 +113,7 @@ export async function POST(req: Request) {
     const lockedPackId =
       enrollment.assignedToeflPackId || attempts[0]?.packId || null;
 
-    // Pilih skor tertinggi (totalScore tertinggi; jika seri, pilih percobaan terbaru)
-    const sortedBest = [...attempts].sort((a, b) => {
-      if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
-      return b.completedAt.getTime() - a.completedAt.getTime();
-    });
-    const bestAttemptRecord = sortedBest[0] || null;
-
-    let bestVerificationToken = "";
-    if (bestAttemptRecord) {
-      // Gunakan ulang token terenkripsi yang sudah terbit agar PDF sertifikat yang sudah diunduh tetap valid
-      const preservedToken = decryptAdminToken(
-        bestAttemptRecord.verificationTokenEnc
-      );
-      if (preservedToken) {
-        bestVerificationToken = preservedToken;
-      } else {
-        bestVerificationToken = generateLookupToken();
-        await prisma.toeflAttempt.update({
-          where: { id: bestAttemptRecord.id },
-          data: {
-            verificationHash: hashLookupToken(bestVerificationToken),
-            verificationTokenEnc: encryptAdminToken(bestVerificationToken),
-          },
-        });
-      }
-    }
+    const bestVerificationToken = requiresTestimonial ? "" : rawBestToken;
 
     return NextResponse.json({
       allowed: true,
@@ -155,6 +124,8 @@ export async function POST(req: Request) {
       maxAttempts,
       attemptsRemaining,
       lockedPackId,
+      hasTestimonial,
+      requiresTestimonial,
       attemptsSummary: attempts.map((a) => ({
         attemptNumber: a.attemptNumber,
         packId: a.packId,

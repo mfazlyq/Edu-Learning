@@ -24,6 +24,8 @@ import DigilearnCertificate from "@/components/DigilearnCertificate";
 import PaymentFlowAndSlaSection from "@/components/PaymentFlowAndSlaSection";
 import ToeflDetailsAndFaqSection from "@/components/ToeflDetailsAndFaqSection";
 import ToeflSampleAndTestimonials from "@/components/ToeflSampleAndTestimonials";
+import ToeflTestimonialGateCard from "@/components/ToeflTestimonialGateCard";
+import type { PublicTestimonialDto } from "@/lib/testimonials";
 import PaymentInstructionCard, {
   type PublicPaymentInfo,
 } from "@/components/PaymentInstructionCard";
@@ -114,6 +116,8 @@ interface AccessCheckState {
   }>;
   bestAttempt?: ToeflAttemptResult | null;
   bestVerificationToken?: string;
+  hasTestimonial?: boolean;
+  requiresTestimonial?: boolean;
 }
 
 function renderFormattedPrompt(text: string) {
@@ -141,9 +145,13 @@ interface ToeflExamClientProps {
     bankAccountName?: string;
     whatsappNumber?: string;
   };
+  testimonials?: PublicTestimonialDto[];
 }
 
-export default function ToeflPage({ paymentSummary }: ToeflExamClientProps = {}) {
+export default function ToeflPage({
+  paymentSummary,
+  testimonials = [],
+}: ToeflExamClientProps = {}) {
   const [packs, setPacks] = useState<PublicExamPackMeta[]>([]);
   const [selectedPackId, setSelectedPackId] = useState<string>("");
   const [activePack, setActivePack] = useState<PublicExamPackMeta | null>(null);
@@ -183,6 +191,7 @@ export default function ToeflPage({ paymentSummary }: ToeflExamClientProps = {})
   const [packSummary, setPackSummary] = useState<PackSummary | null>(null);
   const [issuedVerificationToken, setIssuedVerificationToken] = useState("");
   const [activeVerificationToken, setActiveVerificationToken] = useState("");
+  const [requiresTestimonial, setRequiresTestimonial] = useState(false);
   const [originUrl, setOriginUrl] = useState("");
   const [copiedLink, setCopiedLink] = useState(false);
 
@@ -395,6 +404,7 @@ export default function ToeflPage({ paymentSummary }: ToeflExamClientProps = {})
         setPackSummary(data.packSummary || null);
         setIssuedVerificationToken(data.verificationToken || "");
         setActiveVerificationToken(data.verificationToken || "");
+        setRequiresTestimonial(Boolean(data.requiresTestimonial));
         if (!isFreeSimulation && regCode.trim()) {
           void checkFinalTestAccess(regCode, accessToken);
         }
@@ -1006,11 +1016,15 @@ export default function ToeflPage({ paymentSummary }: ToeflExamClientProps = {})
                           setActiveVerificationToken(
                             accessState.bestVerificationToken || ""
                           );
+                          setRequiresTestimonial(
+                            Boolean(accessState.requiresTestimonial)
+                          );
                         }}
                         className="rounded-xl bg-brand-700 px-4 py-2 text-xs font-bold text-white hover:bg-brand-800"
                       >
-                        Lihat &amp; Cetak Sertifikat Nilai Tertinggi (
-                        {accessState.bestAttempt.totalScore})
+                        {accessState.requiresTestimonial
+                          ? "Isi Testimoni & Buka Sertifikat"
+                          : `Lihat & Cetak Sertifikat Nilai Tertinggi (${accessState.bestAttempt.totalScore})`}
                       </button>
                     )}
                   </div>
@@ -1207,7 +1221,7 @@ export default function ToeflPage({ paymentSummary }: ToeflExamClientProps = {})
             }
             priceAmount={TOEFL_PRICE_DEFAULT}
           />
-          <ToeflSampleAndTestimonials />
+          <ToeflSampleAndTestimonials testimonials={testimonials} />
           <ToeflDetailsAndFaqSection />
         </div>
       )}
@@ -1436,6 +1450,46 @@ export default function ToeflPage({ paymentSummary }: ToeflExamClientProps = {})
       {result &&
         (() => {
           const isPreviewCert = Boolean(result.isPreviewOnly);
+          if (!isPreviewCert && requiresTestimonial) {
+            return (
+              <div className="mt-8 space-y-4">
+                <ToeflTestimonialGateCard
+                  enrollmentCode={regCode}
+                  accessToken={accessToken}
+                  participantName={
+                    result.participantName ||
+                    accessState?.participantName ||
+                    "Peserta"
+                  }
+                  onUnlocked={(payload) => {
+                    if (payload.bestAttempt) {
+                      setResult(payload.bestAttempt);
+                    }
+                    setIssuedVerificationToken(payload.verificationToken);
+                    setActiveVerificationToken(payload.verificationToken);
+                    setRequiresTestimonial(false);
+                    if (regCode.trim()) {
+                      void checkFinalTestAccess(regCode, accessToken);
+                    }
+                  }}
+                />
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResult(null);
+                      setStarted(false);
+                      setRequiresTestimonial(false);
+                    }}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    ← Kembali ke Menu Ujian
+                  </button>
+                </div>
+              </div>
+            );
+          }
+
           const baseToeflUrl = `${originUrl || ""}/toefl`;
           const verificationQs = new URLSearchParams({
             code: result.certificateCode,

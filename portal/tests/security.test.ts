@@ -34,6 +34,7 @@ import {
   getExamPackById,
   toPublicExamQuestions,
 } from "../src/lib/toefl-exams";
+import { getRatingLabel, maskTestimonialName } from "../src/lib/testimonials";
 import {
   VALID_INSTITUTION_PAYMENT_STATUSES,
   assertAllowedKeys,
@@ -352,5 +353,13 @@ describe("DTO Privacy & Non-ETS Enforcement", () => {
     const pubQs = toPublicExamQuestions(quickPack);
     assert.ok(pubQs.length > 0);
     assert.equal(pubQs.some((q) => "answerIndex" in q), false);
+  });
+
+  it("menyamarkan nama peserta testimoni dan memberi label rating 1-5", () => {
+    assert.equal(maskTestimonialName("Ahmad Rahman"), "Ahmad R.");
+    assert.equal(maskTestimonialName("Siti Nurhaliza Putri"), "Siti N. P.");
+    assert.equal(maskTestimonialName("Budi"), "Bu**");
+    assert.equal(getRatingLabel(5), "Sangat Puas");
+    assert.equal(getRatingLabel(1), "Perlu Perbaikan");
   });
 });

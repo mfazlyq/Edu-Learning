@@ -2,13 +2,13 @@ import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
-  decryptAdminToken,
   encryptAdminToken,
   generateLookupToken,
   getCurrentUser,
   hashLookupToken,
   verifyLookupToken,
 } from "@/lib/auth";
+import { resolveBestAttemptAndGate } from "@/lib/toefl-server";
 import { toPublicToeflVerificationDto } from "@/lib/dto";
 import {
   computeToeflSectionScore,
@@ -131,6 +131,22 @@ export async function GET(req: Request) {
         },
         { status: 410 }
       );
+    }
+
+    if (!isAdmin && !attempt.isPreviewOnly && attempt.enrollmentCode) {
+      const existingTestimonial = await prisma.toeflTestimonial.findUnique({
+        where: { enrollmentCode: attempt.enrollmentCode },
+        select: { id: true },
+      });
+      if (!existingTestimonial) {
+        return NextResponse.json(
+          {
+            error:
+              "Sertifikat belum dibuka karena peserta belum mengisi rating dan testimoni pasca-ujian.",
+          },
+          { status: 403 }
+        );
+      }
     }
 
     return NextResponse.json({
@@ -352,6 +368,8 @@ export async function POST(req: Request) {
             readingCorrect: attempt.readingCorrect,
           },
           verificationToken,
+          requiresTestimonial: false,
+          hasTestimonial: false,
           packSummary: {
             packId: examPack.id,
             packTitle: examPack.title,
@@ -475,36 +493,21 @@ export async function POST(req: Request) {
         });
       }
 
-      const sortedBest = [...allAttempts].sort((a, b) => {
-        if (b.totalScore !== a.totalScore) return b.totalScore - a.totalScore;
-        return b.completedAt.getTime() - a.completedAt.getTime();
-      });
-      const best = sortedBest[0];
-
-      // Pertahankan token verifikasi sertifikat terbaik yang sudah diterbitkan agar PDF lama tidak rusak
-      let bestVerificationToken = verificationToken;
-      if (best.id !== created.id) {
-        const preservedToken = decryptAdminToken(best.verificationTokenEnc);
-        if (preservedToken) {
-          bestVerificationToken = preservedToken;
-        } else {
-          bestVerificationToken = generateLookupToken();
-          await tx.toeflAttempt.update({
-            where: { id: best.id },
-            data: {
-              verificationHash: hashLookupToken(bestVerificationToken),
-              verificationTokenEnc: encryptAdminToken(bestVerificationToken),
-            },
-          });
-        }
-      }
+      const gate = await resolveBestAttemptAndGate(
+        tx,
+        enrollment.registrationCode
+      );
 
       return {
         errorStatus: null,
         created,
-        best,
-        bestVerificationToken,
-        attemptsUsed: allAttempts.length,
+        best: gate.bestAttempt || created,
+        bestVerificationToken: gate.requiresTestimonial
+          ? ""
+          : gate.bestVerificationToken,
+        requiresTestimonial: gate.requiresTestimonial,
+        hasTestimonial: gate.hasTestimonial,
+        attemptsUsed: gate.attempts.length,
         maxAttempts: enrollment.toeflMaxAttempts,
         lockedPackId: examPack.id,
       };
@@ -517,8 +520,16 @@ export async function POST(req: Request) {
       );
     }
 
-    const { created, best, bestVerificationToken, attemptsUsed, maxAttempts, lockedPackId } =
-      outcome;
+    const {
+      created,
+      best,
+      bestVerificationToken,
+      requiresTestimonial,
+      hasTestimonial,
+      attemptsUsed,
+      maxAttempts,
+      lockedPackId,
+    } = outcome;
 
     // Aturan ujian: jangan mengirimkan kunci jawaban maupun pembahasan jawaban benar ke browser
     return NextResponse.json(
@@ -538,6 +549,8 @@ export async function POST(req: Request) {
           readingCorrect: best!.readingCorrect,
         },
         verificationToken: bestVerificationToken,
+        requiresTestimonial,
+        hasTestimonial,
         attemptQuota: {
           attemptsUsed,
           maxAttempts,

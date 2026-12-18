@@ -181,6 +181,23 @@ model ToeflAttempt {
   @@index([enrollmentCode, isPreviewOnly])
 }
 
+model ToeflTestimonial {
+  id                 String    @id @default(cuid())
+  enrollmentCode     String    @unique
+  participantName    String
+  displayName        String
+  participantRole    String?
+  rating             Int
+  comment            String
+  totalScoreSnapshot Int?
+  packId             String    @default("final-test-1")
+  isApproved         Boolean   @default(false)
+  approvedAt         DateTime?
+  createdAt          DateTime  @default(now())
+
+  @@index([isApproved, createdAt])
+}
+
 model ContentPlan {
   id             String   @id @default(cuid())
   weekLabel      String
