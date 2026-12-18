@@ -66,6 +66,10 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
       ? "Daftar TOEFL"
       : "Daftar Program";
 
+  const isDenseNav = navItems.length > 5;
+  const desktopFlexCls = isDenseNav ? "hidden xl:flex" : "hidden lg:flex";
+  const mobileToggleCls = isDenseNav ? "xl:hidden" : "lg:hidden";
+
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     router.push("/");
@@ -74,15 +78,19 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
 
   return (
     <header className="no-print sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2.5">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/images/digilearn-logo.jpg"
             alt={businessName}
-            className="h-9 w-auto object-contain sm:h-10"
+            className="h-8 w-auto shrink-0 object-contain sm:h-9"
           />
-          <div className="hidden border-l border-slate-200 pl-2.5 sm:block">
+          <div
+            className={`hidden whitespace-nowrap border-l border-slate-200 pl-2.5 ${
+              isDenseNav ? "2xl:block" : "sm:block"
+            }`}
+          >
             <span className="block text-xs font-bold tracking-tight text-slate-900">
               {businessName}
             </span>
@@ -92,7 +100,7 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
           </div>
         </Link>
 
-        <nav className="hidden items-center gap-1 md:flex">
+        <nav className={`${desktopFlexCls} min-w-0 items-center gap-0.5 xl:gap-1`}>
           {navItems.map((item) => {
             const active =
               item.href === "/" || item.href === "/toefl"
@@ -102,7 +110,7 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition ${
+                className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-lg px-2.5 py-2 text-[13px] font-medium transition xl:px-3 xl:text-sm ${
                   active
                     ? "bg-brand-50 text-brand-700"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
@@ -119,11 +127,11 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
           })}
         </nav>
 
-        <div className="hidden items-center gap-2 md:flex">
+        <div className={`${desktopFlexCls} shrink-0 items-center gap-2`}>
           {(canRegister || isAdmin) && (
             <Link
               href={registerHref}
-              className="whitespace-nowrap rounded-lg bg-brand-600 px-3.5 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
+              className="whitespace-nowrap rounded-lg bg-brand-600 px-3 py-2 text-[13px] font-semibold text-white shadow-sm transition hover:bg-brand-700 xl:px-3.5 xl:text-sm"
             >
               {registerLabel}
             </Link>
@@ -132,7 +140,7 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
             <>
               <Link
                 href={user.role === "ADMIN" ? "/admin" : "/portal-saya"}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 xl:text-sm"
               >
                 <LayoutDashboard className="h-4 w-4 text-brand-600" />
                 {user.role === "ADMIN" ? "Admin" : "Portal Saya"}
@@ -140,7 +148,7 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
               <button
                 onClick={handleLogout}
                 title="Keluar"
-                className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
+                className="shrink-0 rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-red-50 hover:text-red-600"
               >
                 <LogOut className="h-4 w-4" />
               </button>
@@ -148,7 +156,7 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
           ) : (
             <Link
               href="/login"
-              className="rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="whitespace-nowrap rounded-lg border border-slate-200 px-3 py-2 text-[13px] font-medium text-slate-700 hover:bg-slate-50 xl:text-sm"
             >
               Masuk
             </Link>
@@ -157,7 +165,7 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
 
         <button
           onClick={() => setOpen((v) => !v)}
-          className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
+          className={`rounded-lg p-2 text-slate-600 hover:bg-slate-100 ${mobileToggleCls}`}
           aria-label="Toggle Menu"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
@@ -165,7 +173,9 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
       </div>
 
       {open && (
-        <div className="border-t border-slate-200 bg-white px-4 py-3 md:hidden">
+        <div
+          className={`border-t border-slate-200 bg-white px-4 py-3 ${mobileToggleCls}`}
+        >
           <div className="flex flex-col gap-1">
             {navItems.map((item) => (
               <Link
