@@ -36,6 +36,12 @@ import {
 } from "../src/lib/toefl-exams";
 import { getRatingLabel, maskTestimonialName } from "../src/lib/testimonials";
 import {
+  computeDiscounted999Price,
+  formatPromoBadgeLabel,
+  getServicePromoPricing,
+  resolvePromoConfig,
+} from "../src/lib/promo";
+import {
   VALID_INSTITUTION_PAYMENT_STATUSES,
   assertAllowedKeys,
   cleanText,
@@ -361,5 +367,48 @@ describe("DTO Privacy & Non-ETS Enforcement", () => {
     assert.equal(maskTestimonialName("Budi"), "Bu**");
     assert.equal(getRatingLabel(5), "Sangat Puas");
     assert.equal(getRatingLabel(1), "Perlu Perbaikan");
+  });
+
+  it("menghitung diskon promo otomatis berakhiran .999 dan memfilter target program", () => {
+    // TOEFL Rp 89.999 -> 80.999 / 71.999 / 62.999
+    assert.equal(computeDiscounted999Price(89999, 0), 89999);
+    assert.equal(computeDiscounted999Price(89999, 10), 80999);
+    assert.equal(computeDiscounted999Price(89999, 20), 71999);
+    assert.equal(computeDiscounted999Price(89999, 30), 62999);
+
+    // Kursus Excel Rp 49.999 -> 44.999 / 39.999 / 34.999
+    assert.equal(computeDiscounted999Price(49999, 10), 44999);
+    assert.equal(computeDiscounted999Price(49999, 20), 39999);
+    assert.equal(computeDiscounted999Price(49999, 30), 34999);
+
+    const promoExcelOnly = resolvePromoConfig({
+      promoDiscountPct: 20,
+      promoTheme: "Natal",
+      promoTarget: "EXCEL_COURSE",
+    });
+    assert.equal(promoExcelOnly.isActive, true);
+    assert.equal(
+      formatPromoBadgeLabel(promoExcelOnly.theme, promoExcelOnly.discountPct),
+      "Promo Natal · Diskon 20%"
+    );
+
+    const excelResult = getServicePromoPricing("EXCEL_COURSE", 49999, promoExcelOnly);
+    assert.equal(excelResult.hasPromo, true);
+    assert.equal(excelResult.finalPrice, 39999);
+
+    const toeflResult = getServicePromoPricing("TOEFL_PREDICTION", 89999, promoExcelOnly);
+    assert.equal(toeflResult.hasPromo, false);
+    assert.equal(toeflResult.finalPrice, 89999);
+
+    const promoOff = resolvePromoConfig({
+      promoDiscountPct: 0,
+      promoTheme: "Natal",
+      promoTarget: "ALL",
+    });
+    assert.equal(promoOff.isActive, false);
+    assert.equal(
+      getServicePromoPricing("TOEFL_PREDICTION", 89999, promoOff).finalPrice,
+      89999
+    );
   });
 });

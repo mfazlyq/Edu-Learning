@@ -10,9 +10,15 @@ import {
   formatRupiah,
 } from "@/lib/constants";
 import { Check, CheckCircle2, Copy, KeyRound, ShieldAlert, X } from "lucide-react";
+import {
+  formatPromoBadgeLabel,
+  getServicePromoPricing,
+  type PromoConfig,
+} from "@/lib/promo";
 import PaymentInstructionCard, {
   type PublicPaymentInfo,
 } from "@/components/PaymentInstructionCard";
+import { AnimatedPromoPrice } from "@/components/PromoPriceVisual";
 
 interface CourseOption {
   id: string;
@@ -32,6 +38,7 @@ interface Props {
   allowClasses?: boolean;
   allowToefl?: boolean;
   allowExcel?: boolean;
+  promo?: PromoConfig;
 }
 
 export default function RegistrationFormClient({
@@ -43,6 +50,7 @@ export default function RegistrationFormClient({
   allowClasses = true,
   allowToefl = true,
   allowExcel = false,
+  promo,
 }: Props) {
   const defaultServiceType = (() => {
     if (initialServiceType === "EXCEL_COURSE" && allowExcel) {
@@ -107,20 +115,44 @@ export default function RegistrationFormClient({
 
   const selectedCourse = courses.find((c) => c.id === courseId);
 
-  let estimatedPrice = 0;
+  const effectivePromo: PromoConfig = promo ?? {
+    isActive: false,
+    discountPct: 0,
+    theme: "",
+    target: "ALL",
+  };
+  const toeflPricing = getServicePromoPricing(
+    "TOEFL_PREDICTION",
+    TOEFL_PRICE_DEFAULT,
+    effectivePromo
+  );
+  const excelPricing = getServicePromoPricing(
+    "EXCEL_COURSE",
+    EXCEL_COURSE_PRICE_DEFAULT,
+    effectivePromo
+  );
+
+  let rawEstimatedPrice = 0;
   if (serviceType === "FREE_TRIAL") {
-    estimatedPrice = 0;
+    rawEstimatedPrice = 0;
   } else if (serviceType === "TOEFL_PREDICTION") {
-    estimatedPrice = TOEFL_PRICE_DEFAULT;
+    rawEstimatedPrice = TOEFL_PRICE_DEFAULT;
   } else if (serviceType === "EXCEL_COURSE") {
-    estimatedPrice = EXCEL_COURSE_PRICE_DEFAULT;
+    rawEstimatedPrice = EXCEL_COURSE_PRICE_DEFAULT;
   } else if (serviceType === "CLASS_PACKAGE") {
-    estimatedPrice = selectedCourse?.pricePackage ?? 390000;
+    rawEstimatedPrice = selectedCourse?.pricePackage ?? 390000;
   } else if (serviceType === "CUSTOM_REQUEST") {
-    estimatedPrice = 150000;
+    rawEstimatedPrice = 150000;
   } else {
-    estimatedPrice = selectedCourse?.priceSingle ?? 120000;
+    rawEstimatedPrice = selectedCourse?.priceSingle ?? 120000;
   }
+
+  const activePricing = getServicePromoPricing(
+    serviceType,
+    rawEstimatedPrice,
+    effectivePromo
+  );
+  const estimatedPrice = activePricing.finalPrice;
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -436,10 +468,16 @@ export default function RegistrationFormClient({
           <h2 className="text-base font-bold text-slate-900">
             1. Pilih Pelatihan &amp; Konsep Belajar
           </h2>
-          <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-extrabold text-brand-700">
-            Tagihan:{" "}
-            {estimatedPrice === 0 ? "GRATIS" : formatRupiah(estimatedPrice)}
-          </span>
+          {estimatedPrice === 0 ? (
+            <span className="rounded-full bg-brand-50 px-3 py-1 text-xs font-extrabold text-brand-700">
+              Tagihan: GRATIS
+            </span>
+          ) : (
+            <div className="flex items-center gap-2 rounded-2xl border border-brand-200 bg-brand-50/80 px-3 py-1.5">
+              <span className="text-xs font-bold text-brand-800">Tagihan:</span>
+              <AnimatedPromoPrice pricing={activePricing} size="sm" />
+            </div>
+          )}
         </div>
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <div>
@@ -453,13 +491,25 @@ export default function RegistrationFormClient({
             >
               {allowToefl && (
                 <option value="TOEFL_PREDICTION">
-                  TOEFL ITP® Prediction Test — {formatRupiah(TOEFL_PRICE_DEFAULT)}
+                  TOEFL ITP® Prediction Test — {formatRupiah(toeflPricing.finalPrice)}
+                  {toeflPricing.hasPromo
+                    ? ` (Normal ${formatRupiah(toeflPricing.basePrice)} · ${formatPromoBadgeLabel(
+                        toeflPricing.promoTheme,
+                        toeflPricing.discountPct
+                      )})`
+                    : ""}
                 </option>
               )}
               {allowExcel && (
                 <option value="EXCEL_COURSE">
                   Kursus Excel Tes Kerja &amp; Kantoran —{" "}
-                  {formatRupiah(EXCEL_COURSE_PRICE_DEFAULT)}
+                  {formatRupiah(excelPricing.finalPrice)}
+                  {excelPricing.hasPromo
+                    ? ` (Normal ${formatRupiah(excelPricing.basePrice)} · ${formatPromoBadgeLabel(
+                        excelPricing.promoTheme,
+                        excelPricing.discountPct
+                      )})`
+                    : ""}
                 </option>
               )}
               {allowClasses && (
@@ -692,9 +742,13 @@ export default function RegistrationFormClient({
 
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
             <span className="text-xs text-slate-500">Estimasi Biaya</span>
-            <p className="text-xl font-extrabold text-brand-700">
-              {estimatedPrice === 0 ? "GRATIS" : formatRupiah(estimatedPrice)}
-            </p>
+            {estimatedPrice === 0 ? (
+              <p className="text-xl font-extrabold text-brand-700">GRATIS</p>
+            ) : (
+              <div className="mt-1">
+                <AnimatedPromoPrice pricing={activePricing} size="lg" />
+              </div>
+            )}
           </div>
         </div>
 

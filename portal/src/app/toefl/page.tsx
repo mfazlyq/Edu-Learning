@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveFeatureFlags } from "@/lib/features";
+import { resolvePromoConfig } from "@/lib/promo";
 import { TOEFL_FAQS } from "@/lib/site-profile";
 import { TOEFL_EBOOK_CHAPTERS } from "@/lib/toefl-ebook";
 import ToeflExamClient from "@/components/ToeflExamClient";
@@ -42,6 +43,7 @@ export default async function ToeflPage() {
     setting?.businessName || "PT. Digilearn Technology Indonesia";
   const whatsappNumber = setting?.whatsappNumber || "6280000000000";
   const features = resolveFeatureFlags(setting);
+  const promo = resolvePromoConfig(setting);
   const isAdmin = user?.role === "ADMIN";
 
   if (!features.enableToefl && !isAdmin) {
@@ -113,6 +115,7 @@ export default async function ToeflPage() {
         businessName={businessName}
         isAdmin={isAdmin}
         ebookPreviewChapters={ebookPreviewChapters}
+        promo={promo}
       />
     </>
   );

@@ -5,13 +5,22 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   CONTENT_CATEGORY_LABELS,
+  EXCEL_COURSE_PRICE_DEFAULT,
   INSTITUTION_STAGE_LABELS,
   PAYMENT_STATUS_LABELS,
   SERVICE_TYPE_LABELS,
+  TOEFL_PRICE_DEFAULT,
   buildWhatsAppUrl,
   formatDateId,
   formatRupiah,
 } from "@/lib/constants";
+import {
+  PROMO_TARGET_LABELS,
+  VALID_PROMO_DISCOUNTS,
+  getServicePromoPricing,
+  resolvePromoConfig,
+} from "@/lib/promo";
+import { AnimatedPromoPrice } from "@/components/PromoPriceVisual";
 import {
   Check,
   CheckCircle2,
@@ -29,6 +38,7 @@ import {
   Server,
   Settings,
   ShieldCheck,
+  Sparkles,
   Star,
   Trash2,
   Users,
@@ -57,6 +67,9 @@ interface OverviewData {
     targetPaid: number;
     targetDemos: number;
     defaultReferralCommissionPct: number;
+    promoDiscountPct: number;
+    promoTheme: string;
+    promoTarget: string;
   };
   kpi: {
     totalLeads: number;
@@ -92,6 +105,8 @@ interface OverviewData {
     guardianConsent: boolean;
     referralCodeUsed: string | null;
     amountDue: number;
+    promoThemeApplied?: string | null;
+    promoDiscountPctApplied?: number;
     paymentMethod: string;
     paymentProofNote: string | null;
     paymentStatus: string;
@@ -529,6 +544,9 @@ export default function AdminDashboardClient({
         targetDemos: settingsDraft.targetDemos,
         defaultReferralCommissionPct:
           settingsDraft.defaultReferralCommissionPct,
+        promoDiscountPct: settingsDraft.promoDiscountPct ?? 0,
+        promoTheme: settingsDraft.promoTheme || "",
+        promoTarget: settingsDraft.promoTarget || "ALL",
       }),
     });
     if (res.ok) {
@@ -538,6 +556,46 @@ export default function AdminDashboardClient({
     } else {
       const json = await res.json().catch(() => ({}));
       notify(json.error || "Gagal menyimpan pengaturan.");
+    }
+  }
+
+  async function savePromoCampaign(
+    nextPct?: number,
+    nextTheme?: string,
+    nextTarget?: string
+  ) {
+    if (!settingsDraft) return;
+    const discountPct = nextPct ?? settingsDraft.promoDiscountPct ?? 0;
+    const theme = (nextTheme ?? settingsDraft.promoTheme ?? "").trim();
+    const target = nextTarget ?? settingsDraft.promoTarget ?? "ALL";
+
+    setSettingsDraft({
+      ...settingsDraft,
+      promoDiscountPct: discountPct,
+      promoTheme: discountPct === 0 ? "" : theme,
+      promoTarget: target,
+    });
+
+    const res = await fetch("/api/admin/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        promoDiscountPct: discountPct,
+        promoTheme: discountPct === 0 ? "" : theme,
+        promoTarget: target,
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok) {
+      notify(
+        discountPct === 0
+          ? "Promo dinonaktifkan. Seluruh harga kembali normal."
+          : `Promo ${theme || "Spesial"} (-${discountPct}%) aktif otomatis di website!`
+      );
+      router.refresh();
+      loadData(true);
+    } else {
+      notify(json.error || "Gagal menyimpan kampanye promo.");
     }
   }
 
@@ -1040,6 +1098,13 @@ export default function AdminDashboardClient({
                           ? "GRATIS"
                           : formatRupiah(en.amountDue)}
                       </span>
+                      {en.promoDiscountPctApplied &&
+                      en.promoDiscountPctApplied > 0 ? (
+                        <span className="mt-0.5 inline-block rounded bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-800">
+                          Promo {en.promoThemeApplied || "Spesial"} (-
+                          {en.promoDiscountPctApplied}%)
+                        </span>
+                      ) : null}
                       <span className="block text-[11px] text-slate-500">
                         Metode: {en.paymentMethod}
                       </span>
@@ -1764,6 +1829,188 @@ export default function AdminDashboardClient({
                 );
               })}
             </div>
+          </div>
+
+          {/* Kampanye Promo & Diskon Otomatis (.999) */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
+            {(() => {
+              const previewPromo = resolvePromoConfig({
+                promoDiscountPct: settingsDraft.promoDiscountPct ?? 0,
+                promoTheme: settingsDraft.promoTheme || "",
+                promoTarget: settingsDraft.promoTarget || "ALL",
+              });
+              const previewToefl = getServicePromoPricing(
+                "TOEFL_PREDICTION",
+                TOEFL_PRICE_DEFAULT,
+                previewPromo
+              );
+              const previewExcel = getServicePromoPricing(
+                "EXCEL_COURSE",
+                EXCEL_COURSE_PRICE_DEFAULT,
+                previewPromo
+              );
+
+              return (
+                <>
+                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
+                    <div>
+                      <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                        <Sparkles className="h-5 w-5 text-rose-500" />
+                        Promo Diskon Otomatis (.999) &amp; Tema Spesial
+                      </h2>
+                      <p className="mt-1 text-xs text-slate-600">
+                        Peserta tidak perlu input kode referral — diskon aktif otomatis
+                        menampilkan coret harga bergerak, banner atas, dan memotong
+                        nominal tagihan resmi di halaman pendaftaran.
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                        previewPromo.isActive
+                          ? "bg-rose-100 text-rose-800"
+                          : "bg-slate-100 text-slate-600"
+                      }`}
+                    >
+                      {previewPromo.isActive
+                        ? `AKTIF: ${previewPromo.theme || "Promo Spesial"} (-${previewPromo.discountPct}%)`
+                        : "PROMO NONAKTIF (HARGA NORMAL)"}
+                    </span>
+                  </div>
+
+                  <div className="mt-5 grid gap-6 lg:grid-cols-12">
+                    <div className="space-y-4 lg:col-span-7">
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-700">
+                          Pilihan Besaran Diskon
+                        </label>
+                        <div className="mt-2 grid grid-cols-4 gap-2">
+                          {Array.from(VALID_PROMO_DISCOUNTS).map((pct) => {
+                            const selected =
+                              (settingsDraft.promoDiscountPct ?? 0) === pct;
+                            return (
+                              <button
+                                key={pct}
+                                type="button"
+                                onClick={() =>
+                                  setSettingsDraft({
+                                    ...settingsDraft,
+                                    promoDiscountPct: pct,
+                                  })
+                                }
+                                className={`rounded-xl border px-3 py-2.5 text-xs font-extrabold transition ${
+                                  selected
+                                    ? pct === 0
+                                      ? "border-slate-900 bg-slate-900 text-white"
+                                      : "border-rose-600 bg-rose-600 text-white shadow-sm"
+                                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                                }`}
+                              >
+                                {pct === 0 ? "Off (0%)" : `Diskon ${pct}%`}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700">
+                            Tema Promo (Custom Bebas)
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={settingsDraft.promoTheme || ""}
+                            onChange={(e) =>
+                              setSettingsDraft({
+                                ...settingsDraft,
+                                promoTheme: e.target.value,
+                              })
+                            }
+                            placeholder="Contoh: Natal, Tahun Baru, Wisuda"
+                            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-slate-700">
+                            Berlaku Untuk Program
+                          </label>
+                          <select
+                            value={settingsDraft.promoTarget || "ALL"}
+                            onChange={(e) =>
+                              setSettingsDraft({
+                                ...settingsDraft,
+                                promoTarget: e.target.value,
+                              })
+                            }
+                            className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-xs"
+                          >
+                            {Object.entries(PROMO_TARGET_LABELS).map(
+                              ([key, label]) => (
+                                <option key={key} value={key}>
+                                  {label}
+                                </option>
+                              )
+                            )}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => savePromoCampaign()}
+                          className="rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700"
+                        >
+                          Simpan &amp; Terapkan Promo
+                        </button>
+                        {(settingsDraft.promoDiscountPct ?? 0) > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => savePromoCampaign(0, "", "ALL")}
+                            className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                          >
+                            Matikan Promo (Harga Normal)
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-800 bg-slate-950 p-4 text-white lg:col-span-5">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                        Live Preview Harga Coret (.999)
+                      </p>
+                      <div className="mt-3 space-y-3">
+                        <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                          <p className="text-[11px] text-slate-300">
+                            TOEFL ITP® Prediction Test
+                          </p>
+                          <div className="mt-1">
+                            <AnimatedPromoPrice
+                              pricing={previewToefl}
+                              dark
+                              size="sm"
+                            />
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                          <p className="text-[11px] text-slate-300">
+                            Kursus Excel Tes Kerja
+                          </p>
+                          <div className="mt-1">
+                            <AnimatedPromoPrice
+                              pricing={previewExcel}
+                              dark
+                              size="sm"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </>
+              );
+            })()}
           </div>
 
           {/* Settings Form */}

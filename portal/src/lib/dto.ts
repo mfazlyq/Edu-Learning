@@ -69,6 +69,8 @@ export interface EnrollmentRecordForDto {
   applicantRole: string;
   requestedTopic: string | null;
   amountDue: number;
+  promoThemeApplied?: string | null;
+  promoDiscountPctApplied?: number;
   paymentMethod: string;
   paymentProofNote: string | null;
   paymentStatus: string;
@@ -103,6 +105,8 @@ export function toPublicEnrollmentDto(en: EnrollmentRecordForDto) {
     applicantRole: en.applicantRole,
     requestedTopic: en.requestedTopic,
     amountDue: en.amountDue,
+    promoThemeApplied: en.promoThemeApplied ?? null,
+    promoDiscountPctApplied: en.promoDiscountPctApplied ?? 0,
     paymentMethod: en.paymentMethod,
     hasPaymentProof: Boolean(en.paymentProofNote),
     paymentStatus: en.paymentStatus,

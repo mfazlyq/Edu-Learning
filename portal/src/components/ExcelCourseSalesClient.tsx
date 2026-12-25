@@ -25,15 +25,24 @@ import {
   Youtube,
 } from "lucide-react";
 import {
+  EXCEL_COURSE_PRICE_DEFAULT,
+  formatRupiah,
+} from "@/lib/constants";
+import {
   EXCEL_50_FORMULAS,
   EXCEL_BONUS_WORKBOOK,
   EXCEL_COURSE_FAQS,
   EXCEL_COURSE_MODULES,
-  EXCEL_COURSE_PRICE_LABEL,
   EXCEL_MODUL_5_CASE_PREVIEW,
   buildExcelRegistrationWhatsAppUrl,
 } from "@/lib/excel-course";
+import {
+  formatPromoBadgeLabel,
+  getServicePromoPricing,
+  type PromoConfig,
+} from "@/lib/promo";
 import ExcelCertificate from "@/components/ExcelCertificate";
+import { AnimatedPromoPrice } from "@/components/PromoPriceVisual";
 
 export interface PublicExcelTestimonial {
   id: string;
@@ -49,6 +58,7 @@ interface ExcelCourseSalesClientProps {
   testimonials: PublicExcelTestimonial[];
   averageRating: number;
   totalReviews: number;
+  promo?: PromoConfig;
 }
 
 export default function ExcelCourseSalesClient({
@@ -56,6 +66,7 @@ export default function ExcelCourseSalesClient({
   testimonials,
   averageRating,
   totalReviews,
+  promo,
 }: ExcelCourseSalesClientProps) {
   const [openModule, setOpenModule] = useState<number | null>(1);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -63,7 +74,25 @@ export default function ExcelCourseSalesClient({
   const [selectedFormulaCat, setSelectedFormulaCat] = useState<string>("ALL");
   const [formulaSlide, setFormulaSlide] = useState(0);
 
-  const whatsappCtaUrl = buildExcelRegistrationWhatsAppUrl(whatsappNumber);
+  const effectivePromo: PromoConfig = promo ?? {
+    isActive: false,
+    discountPct: 0,
+    theme: "",
+    target: "ALL",
+  };
+  const excelPricing = getServicePromoPricing(
+    "EXCEL_COURSE",
+    EXCEL_COURSE_PRICE_DEFAULT,
+    effectivePromo
+  );
+
+  const whatsappCtaUrl = buildExcelRegistrationWhatsAppUrl(
+    whatsappNumber,
+    excelPricing.finalPrice,
+    excelPricing.hasPromo
+      ? formatPromoBadgeLabel(excelPricing.promoTheme, excelPricing.discountPct)
+      : undefined
+  );
 
   const flattenedFormulas = useMemo(() => {
     const q = formulaQuery.trim().toLowerCase();
@@ -131,10 +160,22 @@ export default function ExcelCourseSalesClient({
                 href={whatsappCtaUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400"
+                className="dl-promo-shimmer inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400"
               >
                 <MessageCircle className="h-4 w-4" />
-                Daftar via WhatsApp Admin — {EXCEL_COURSE_PRICE_LABEL}
+                <span>Daftar via WhatsApp Admin —</span>
+                {excelPricing.hasPromo ? (
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="text-xs font-medium text-slate-900/60 line-through decoration-rose-600 decoration-2">
+                      {formatRupiah(excelPricing.basePrice)}
+                    </span>
+                    <span className="font-extrabold">
+                      {formatRupiah(excelPricing.finalPrice)}
+                    </span>
+                  </span>
+                ) : (
+                  <span>{formatRupiah(excelPricing.finalPrice)}</span>
+                )}
               </a>
               <a
                 href="/api/excel/download?file=modul-1-data-cleaning.xlsx"
@@ -179,10 +220,10 @@ export default function ExcelCourseSalesClient({
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Investasi Belajar
                 </p>
-                <p className="mt-1 text-4xl font-black tracking-tight text-slate-950">
-                  {EXCEL_COURSE_PRICE_LABEL}
-                </p>
-                <p className="mt-1 text-xs text-slate-600">
+                <div className="mt-1.5">
+                  <AnimatedPromoPrice pricing={excelPricing} size="lg" />
+                </div>
+                <p className="mt-1.5 text-xs text-slate-600">
                   Sekali bayar untuk akses seluruh materi, 6 file <code>.xlsx</code>, dan pembaruan kurikulum.
                 </p>
               </div>
@@ -797,8 +838,13 @@ export default function ExcelCourseSalesClient({
             Siap mulai berlatih materi Excel untuk tes kerja?
           </h3>
           <p className="mx-auto mt-2 max-w-xl text-xs text-slate-300 sm:text-sm">
-            Cukup {EXCEL_COURSE_PRICE_LABEL} untuk akses seumur hidup ke seluruh modul, 6 file latihan .xlsx, pemeriksa tugas otomatis, dan sertifikat terverifikasi.
+            Cukup {formatRupiah(excelPricing.finalPrice)} untuk akses seumur hidup ke seluruh modul, 6 file latihan .xlsx, pemeriksa tugas otomatis, dan sertifikat terverifikasi.
           </p>
+          {excelPricing.hasPromo && (
+            <div className="mt-3 flex justify-center">
+              <AnimatedPromoPrice pricing={excelPricing} dark size="md" />
+            </div>
+          )}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
             <a
               href={whatsappCtaUrl}

@@ -9,6 +9,8 @@ import {
   formatRupiah,
 } from "@/lib/constants";
 import { resolveFeatureFlags } from "@/lib/features";
+import { getServicePromoPricing, resolvePromoConfig } from "@/lib/promo";
+import { AnimatedPromoPrice } from "@/components/PromoPriceVisual";
 import { SITE_PROFILE } from "@/lib/site-profile";
 import {
   RotatingPillarText,
@@ -91,6 +93,9 @@ export default async function HomePage() {
   const toeflPrice = TOEFL_PRICE_DEFAULT;
   const excelPrice = EXCEL_COURSE_PRICE_DEFAULT;
   const features = resolveFeatureFlags(setting);
+  const promo = resolvePromoConfig(setting);
+  const toeflPricing = getServicePromoPricing("TOEFL_PREDICTION", toeflPrice, promo);
+  const excelPricing = getServicePromoPricing("EXCEL_COURSE", excelPrice, promo);
 
   const onlyToeflActive =
     features.enableToefl &&
@@ -141,7 +146,9 @@ export default async function HomePage() {
             code: onlyToeflActive ? "01" : "03",
             href: "/toefl",
             title: "TOEFL ITP® Prediction Test",
-            desc: `Biaya ${formatRupiah(toeflPrice)} · 2x kesempatan tes + sertifikat PDF terverifikasi.`,
+            desc: toeflPricing.hasPromo
+              ? `Promo ${toeflPricing.promoTheme || ""} (-${toeflPricing.discountPct}%) · Jadi ${formatRupiah(toeflPricing.finalPrice)} (normal ${formatRupiah(toeflPrice)}) · 2x kesempatan tes.`
+              : `Biaya ${formatRupiah(toeflPrice)} · 2x kesempatan tes + sertifikat PDF terverifikasi.`,
             badgeBg: "bg-emerald-600 text-white",
             cardCls:
               "border-brand-200 bg-brand-50/50 hover:border-brand-500 hover:bg-white",
@@ -155,7 +162,9 @@ export default async function HomePage() {
             code: "04",
             href: "/kursus-excel",
             title: "Kursus Excel Tes Kerja",
-            desc: `Biaya ${formatRupiah(excelPrice)} · Akses seumur hidup, 6 file .xlsx & sertifikat terverifikasi.`,
+            desc: excelPricing.hasPromo
+              ? `Promo ${excelPricing.promoTheme || ""} (-${excelPricing.discountPct}%) · Jadi ${formatRupiah(excelPricing.finalPrice)} (normal ${formatRupiah(excelPrice)}) · Akses seumur hidup.`
+              : `Biaya ${formatRupiah(excelPrice)} · Akses seumur hidup, 6 file .xlsx & sertifikat terverifikasi.`,
             badgeBg: "bg-emerald-700 text-white",
             cardCls:
               "border-emerald-200 bg-emerald-50/50 hover:border-emerald-600 hover:bg-white",
@@ -248,7 +257,7 @@ export default async function HomePage() {
                       className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 sm:w-auto"
                     >
                       <Award className="h-4 w-4" />
-                      Daftar TOEFL Prediction ({formatRupiah(toeflPrice)})
+                      Daftar TOEFL Prediction ({formatRupiah(toeflPricing.finalPrice)})
                     </Link>
                     <Link
                       href="/toefl?pack=quick-sim#paket-ujian"
@@ -299,7 +308,7 @@ export default async function HomePage() {
                     className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 transition hover:bg-emerald-100"
                   >
                     <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
-                    Kursus Excel ({formatRupiah(excelPrice)})
+                    Kursus Excel ({formatRupiah(excelPricing.finalPrice)})
                   </Link>
                 )}
               </div>
@@ -660,10 +669,11 @@ export default async function HomePage() {
                     tertinggi otomatis tercatat di sertifikat PDF terverifikasi{" "}
                     {businessName}.
                   </p>
-                  <div className="mt-5 flex flex-wrap gap-3 text-xs text-slate-200">
-                    <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
-                      Biaya Program: <strong>{formatRupiah(toeflPrice)}</strong>
-                    </span>
+                  <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-slate-200">
+                    <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2">
+                      <span className="mr-2 text-[11px] text-slate-300">Biaya Program:</span>
+                      <AnimatedPromoPrice pricing={toeflPricing} dark size="sm" />
+                    </div>
                     <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
                       Bonus: E-Book 5 Bab (PDF)
                     </span>
@@ -679,7 +689,7 @@ export default async function HomePage() {
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300 lg:w-auto"
                   >
                     <GraduationCap className="h-4 w-4" />
-                    Mulai / Daftar TOEFL ({formatRupiah(toeflPrice)})
+                    Mulai / Daftar TOEFL ({formatRupiah(toeflPricing.finalPrice)})
                   </Link>
                   <Link
                     href="/toefl?tab=ebook"
@@ -722,10 +732,11 @@ export default async function HomePage() {
                     kasus gaji &amp; stok gudang dengan pemeriksa file{" "}
                     <code>.xlsx</code> otomatis tanpa batas waktu.
                   </p>
-                  <div className="mt-5 flex flex-wrap gap-3 text-xs text-slate-200">
-                    <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
-                      Biaya Program: <strong>{formatRupiah(excelPrice)}</strong>
-                    </span>
+                  <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-slate-200">
+                    <div className="rounded-xl border border-white/15 bg-white/10 px-3.5 py-2">
+                      <span className="mr-2 text-[11px] text-slate-300">Biaya Program:</span>
+                      <AnimatedPromoPrice pricing={excelPricing} dark size="sm" />
+                    </div>
                     <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
                       Akses Seumur Hidup + 6 File .xlsx
                     </span>
@@ -741,7 +752,7 @@ export default async function HomePage() {
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 lg:w-auto"
                   >
                     <FileSpreadsheet className="h-4 w-4" />
-                    Lihat Kursus Excel ({formatRupiah(excelPrice)})
+                    Lihat Kursus Excel ({formatRupiah(excelPricing.finalPrice)})
                   </Link>
                   <Link
                     href="/kursus-excel/materi"

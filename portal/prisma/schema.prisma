@@ -29,6 +29,9 @@ model SiteSetting {
   targetPaid                    Int      @default(15)
   targetDemos                   Int      @default(3)
   defaultReferralCommissionPct  Int      @default(10)
+  promoDiscountPct              Int      @default(0)
+  promoTheme                    String   @default("")
+  promoTarget                   String   @default("ALL")
   updatedAt                     DateTime @updatedAt
 }
 
@@ -101,8 +104,10 @@ model Enrollment {
   referralCodeUsed  String?
   referrerId        String?
   referrer          User?              @relation("ReferrerEnrollments", fields: [referrerId], references: [id])
-  amountDue         Int                @default(0)
-  paymentMethod     String             @default("TRANSFER") // TRANSFER | QRIS | FREE_TRIAL
+  amountDue                 Int                @default(0)
+  promoThemeApplied         String?
+  promoDiscountPctApplied   Int                @default(0)
+  paymentMethod             String             @default("TRANSFER") // TRANSFER | QRIS | FREE_TRIAL
   paymentProofNote  String?
   paymentStatus     String             @default("PENDING_PAYMENT") // FREE | PENDING_PAYMENT | WAITING_VERIFICATION | VERIFIED | REJECTED
   verifiedAt        DateTime?

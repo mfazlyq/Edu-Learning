@@ -9,6 +9,7 @@ import {
   hashLookupToken,
 } from "@/lib/auth";
 import { EXCEL_COURSE_PRICE_DEFAULT } from "@/lib/constants";
+import { getServicePromoPricing, resolvePromoConfig } from "@/lib/promo";
 import { toPublicEnrollmentDto } from "@/lib/dto";
 import {
   VALID_APPLICANT_ROLES,
@@ -72,6 +73,15 @@ export async function POST(req: Request) {
       );
     }
 
+    const setting = await prisma.siteSetting.findUnique({
+      where: { id: "default" },
+    });
+    const promoPricing = getServicePromoPricing(
+      "EXCEL_COURSE",
+      EXCEL_COURSE_PRICE_DEFAULT,
+      resolvePromoConfig(setting)
+    );
+
     const lookupToken = generateLookupToken();
     const lookupTokenHash = hashLookupToken(lookupToken);
     const lookupTokenEnc = encryptAdminToken(lookupToken);
@@ -94,7 +104,13 @@ export async function POST(req: Request) {
             applicantRole,
             antiJokiAgreed: true,
             privacyAgreed: true,
-            amountDue: EXCEL_COURSE_PRICE_DEFAULT,
+            amountDue: promoPricing.finalPrice,
+            promoThemeApplied: promoPricing.hasPromo
+              ? promoPricing.promoTheme || "Promo Spesial"
+              : null,
+            promoDiscountPctApplied: promoPricing.hasPromo
+              ? promoPricing.discountPct
+              : 0,
             paymentMethod: "TRANSFER",
             paymentStatus: "VERIFIED",
             paymentProofNote,

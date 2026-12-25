@@ -87,11 +87,32 @@ body {
   animation: dlCircuitDash 6s linear infinite;
 }
 
+.dl-promo-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.dl-promo-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(
+    105deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.35) 50%,
+    transparent 100%
+  );
+  animation: dlSweep 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .dl-fade-up,
   .dl-float-slow,
   .dl-marquee-track,
-  .dl-circuit-line {
+  .dl-circuit-line,
+  .dl-promo-shimmer::after {
     animation: none !important;
   }
 }

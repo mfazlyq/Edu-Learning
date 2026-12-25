@@ -3,7 +3,9 @@ import "./globals.css";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveFeatureFlags } from "@/lib/features";
+import { resolvePromoConfig } from "@/lib/promo";
 import Navbar from "@/components/Navbar";
+import { PromoBanner } from "@/components/PromoPriceVisual";
 import Footer from "@/components/Footer";
 import FloatingWhatsAppWidget from "@/components/FloatingWhatsAppWidget";
 import { DigitalCircuitBackdrop } from "@/components/motion/MotionPrimitives";
@@ -56,6 +58,7 @@ export default async function RootLayout({
     setting?.supportEmail || "digilearntechnology@gmail.com";
   const whatsappNumber = setting?.whatsappNumber || "6280000000000";
   const features = resolveFeatureFlags(setting);
+  const promo = resolvePromoConfig(setting);
 
   const officialDomainEmail =
     supportEmail || SITE_PROFILE.contact.officialDomainEmail;
@@ -96,6 +99,7 @@ export default async function RootLayout({
           }}
         />
         <Navbar businessName={businessName} features={features} user={user} />
+        <PromoBanner promo={promo} />
         <main className="relative z-10 flex-1">{children}</main>
         <Footer
           businessName={businessName}

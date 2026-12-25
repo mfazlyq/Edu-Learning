@@ -10,6 +10,7 @@ import {
   parseJsonObject,
   parseStrictBoolean,
 } from "@/lib/validation";
+import { VALID_PROMO_DISCOUNTS, VALID_PROMO_TARGETS } from "@/lib/promo";
 
 const ALLOWED_SETTINGS_KEYS = new Set([
   "businessName",
@@ -32,6 +33,9 @@ const ALLOWED_SETTINGS_KEYS = new Set([
   "targetPaid",
   "targetDemos",
   "defaultReferralCommissionPct",
+  "promoDiscountPct",
+  "promoTheme",
+  "promoTarget",
 ]);
 
 export async function PATCH(req: Request) {
@@ -219,6 +223,49 @@ export async function PATCH(req: Request) {
         );
       }
       updateData.defaultReferralCommissionPct = check.value;
+    }
+
+    if (body.promoDiscountPct !== undefined) {
+      const check = parseIntInRange(
+        body.promoDiscountPct,
+        0,
+        30,
+        "promoDiscountPct"
+      );
+      if (!check.ok || !VALID_PROMO_DISCOUNTS.has(check.value)) {
+        return NextResponse.json(
+          { error: "Diskon promo harus dipilih antara 0 (Off), 10, 20, atau 30%." },
+          { status: 400 }
+        );
+      }
+      updateData.promoDiscountPct = check.value;
+    }
+
+    if (body.promoTheme !== undefined) {
+      const rawTheme = String(body.promoTheme).trim();
+      if (!rawTheme) {
+        updateData.promoTheme = "";
+      } else {
+        const cleanedTheme = cleanText(rawTheme, 60);
+        if (!cleanedTheme) {
+          return NextResponse.json(
+            { error: "Tema promo maksimal 60 karakter." },
+            { status: 400 }
+          );
+        }
+        updateData.promoTheme = cleanedTheme;
+      }
+    }
+
+    if (body.promoTarget !== undefined) {
+      const targetVal = String(body.promoTarget).trim();
+      if (!VALID_PROMO_TARGETS.has(targetVal)) {
+        return NextResponse.json(
+          { error: "Target program promo tidak valid." },
+          { status: 400 }
+        );
+      }
+      updateData.promoTarget = targetVal;
     }
 
     const updated = await prisma.siteSetting.upsert({

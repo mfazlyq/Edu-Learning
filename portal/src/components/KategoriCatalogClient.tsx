@@ -23,10 +23,18 @@ import {
   formatRupiah,
 } from "@/lib/constants";
 import type { FeatureFlags } from "@/lib/features";
+import {
+  formatPromoBadgeLabel,
+  getServicePromoPricing,
+  type PromoConfig,
+  type ServicePromoPricing,
+} from "@/lib/promo";
+import { AnimatedPromoPrice } from "@/components/PromoPriceVisual";
 import { buildExcelRegistrationWhatsAppUrl } from "@/lib/excel-course";
 
 interface KategoriCatalogClientProps {
   features: FeatureFlags;
+  promo: PromoConfig;
   isAdmin: boolean;
   businessName: string;
   whatsappNumber: string;
@@ -41,6 +49,7 @@ type CategoryFilter =
 
 export default function KategoriCatalogClient({
   features,
+  promo,
   isAdmin,
   businessName,
   whatsappNumber,
@@ -51,6 +60,24 @@ export default function KategoriCatalogClient({
   const [query, setQuery] = useState("");
 
   const items = useMemo(() => {
+    const toeflPricing = getServicePromoPricing(
+      "TOEFL_PREDICTION",
+      TOEFL_PRICE_DEFAULT,
+      promo
+    );
+    const excelPricing = getServicePromoPricing(
+      "EXCEL_COURSE",
+      EXCEL_COURSE_PRICE_DEFAULT,
+      promo
+    );
+    const excelWaUrl = excelPricing.hasPromo
+      ? buildExcelRegistrationWhatsAppUrl(
+          whatsappNumber,
+          excelPricing.finalPrice,
+          formatPromoBadgeLabel(excelPricing.promoTheme, excelPricing.discountPct)
+        )
+      : buildExcelRegistrationWhatsAppUrl(whatsappNumber);
+
     const raw = [
       {
         id: "toefl",
@@ -59,7 +86,8 @@ export default function KategoriCatalogClient({
         title: "TOEFL ITP® Prediction Test + E-Book 5 Bab",
         subtitle:
           "Ujian simulasi bahasa Inggris 3 seksi lengkap (140 soal, 310–677) beserta E-Book Strategi 5 Bab dalam 1 halaman terpadu.",
-        priceLabel: formatRupiah(TOEFL_PRICE_DEFAULT),
+        priceLabel: formatRupiah(toeflPricing.finalPrice),
+        promoPricing: toeflPricing as ServicePromoPricing | null,
         priceNote: "2x kesempatan ujian (ambil skor tertinggi)",
         enabled: features.enableToefl,
         href: "/toefl",
@@ -82,7 +110,8 @@ export default function KategoriCatalogClient({
         title: "Kursus Excel untuk Tes Kerja & Kantoran",
         subtitle:
           "Kurikulum praktik 5 modul (Data Cleaning, VLOOKUP/XLOOKUP, SUMIFS, PivotTable Dashboard, Studi Kasus Gaji & Stok) dengan pemeriksa file .xlsx otomatis.",
-        priceLabel: formatRupiah(EXCEL_COURSE_PRICE_DEFAULT),
+        priceLabel: formatRupiah(excelPricing.finalPrice),
+        promoPricing: excelPricing as ServicePromoPricing | null,
         priceNote: "Akses materi & pembaruan kurikulum seumur hidup",
         enabled: features.enableExcelCourse,
         href: "/kursus-excel",
@@ -90,7 +119,7 @@ export default function KategoriCatalogClient({
         secondaryHref: "/api/excel/download?file=modul-1-data-cleaning.xlsx",
         secondaryLabel: "Unduh Modul 1 Gratis (.xlsx)",
         isDownloadSecondary: true,
-        externalPrimaryWa: buildExcelRegistrationWhatsAppUrl(whatsappNumber),
+        externalPrimaryWa: excelWaUrl,
         icon: FileSpreadsheet,
         accent: "border-emerald-200 bg-emerald-50/40",
         badgeCls: "bg-emerald-700 text-white",
@@ -111,6 +140,7 @@ export default function KategoriCatalogClient({
             : "Program belajar"
         } tersedia dengan pilihan Belajar Mandiri, Mix Tatap Maya, dan Full Tatap Maya.`,
         priceLabel: "Mulai Rp120.000",
+        promoPricing: null as ServicePromoPricing | null,
         priceNote: "Tersedia kelas satuan, paket, atau request topik",
         enabled: features.enableOnlineClasses,
         href: "/kelas",
@@ -131,6 +161,7 @@ export default function KategoriCatalogClient({
         subtitle:
           "Solusi LMS khusus sekolah, kampus, dan pelatihan korporat dengan domain, database, dan backup terisolasi.",
         priceLabel: "Hubungi Admin",
+        promoPricing: null as ServicePromoPricing | null,
         priceNote: "Paket Proyek Instalasi / Sewa Bulanan & Tahunan",
         enabled: features.enableLmsServices,
         href: "/lms",
@@ -151,6 +182,7 @@ export default function KategoriCatalogClient({
         subtitle:
           "Pengembangan portal perusahaan, web app operasional custom, integrasi API/pembayaran, dan setup VPS.",
         priceLabel: "Konsultasi Gratis",
+        promoPricing: null as ServicePromoPricing | null,
         priceNote: "Estimasi proyek sesuai cakupan fitur",
         enabled: features.enableWebSolutions,
         href: "/solusi-it",
@@ -185,6 +217,7 @@ export default function KategoriCatalogClient({
     });
   }, [
     features,
+    promo,
     isAdmin,
     selectedCategory,
     query,
@@ -290,9 +323,13 @@ export default function KategoriCatalogClient({
                           Off (Preview Admin)
                         </span>
                       )}
-                      <span className="text-sm font-extrabold text-slate-900">
-                        {item.priceLabel}
-                      </span>
+                      {item.promoPricing?.hasPromo ? (
+                        <AnimatedPromoPrice pricing={item.promoPricing} size="sm" />
+                      ) : (
+                        <span className="text-sm font-extrabold text-slate-900">
+                          {item.priceLabel}
+                        </span>
+                      )}
                     </div>
                   </div>
 

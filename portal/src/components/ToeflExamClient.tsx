@@ -36,7 +36,9 @@ import {
   buildWhatsAppUrl,
   formatRupiah,
 } from "@/lib/constants";
+import { getServicePromoPricing, type PromoConfig } from "@/lib/promo";
 import { SITE_PROFILE } from "@/lib/site-profile";
+import { AnimatedPromoPrice } from "@/components/PromoPriceVisual";
 
 type ToeflSection = "LISTENING" | "STRUCTURE" | "READING";
 
@@ -151,6 +153,7 @@ interface ToeflExamClientProps {
   businessName?: string;
   isAdmin?: boolean;
   ebookPreviewChapters?: EbookChapter[];
+  promo?: PromoConfig;
 }
 
 export default function ToeflPage({
@@ -159,7 +162,19 @@ export default function ToeflPage({
   businessName = "PT. Digilearn Technology Indonesia",
   isAdmin = false,
   ebookPreviewChapters = [],
+  promo,
 }: ToeflExamClientProps = {}) {
+  const effectivePromo: PromoConfig = promo ?? {
+    isActive: false,
+    discountPct: 0,
+    theme: "",
+    target: "ALL",
+  };
+  const toeflPricing = getServicePromoPricing(
+    "TOEFL_PREDICTION",
+    TOEFL_PRICE_DEFAULT,
+    effectivePromo
+  );
   const [activeView, setActiveView] = useState<"exam" | "ebook">("exam");
   const [packs, setPacks] = useState<PublicExamPackMeta[]>([]);
   const [selectedPackId, setSelectedPackId] = useState<string>("");
@@ -731,8 +746,14 @@ export default function ToeflPage({
             TOEFL ITP® Prediction Test — PT. Digilearn Technology Indonesia
           </span>
           <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
-            Ujian TOEFL ITP® Prediction Test Online ({formatRupiah(TOEFL_PRICE_DEFAULT)})
+            Ujian TOEFL ITP® Prediction Test Online (
+            {formatRupiah(toeflPricing.finalPrice)})
           </h1>
+          {toeflPricing.hasPromo && (
+            <div className="mt-2.5">
+              <AnimatedPromoPrice pricing={toeflPricing} size="md" />
+            </div>
+          )}
           <p className="mt-2 text-sm text-slate-600">
             Kerjakan langsung di website (Listening 50, Structure 40, Reading 50)
             — cocok {SITE_PROFILE.targetAudienceLine} Setiap pendaftaran paket
@@ -777,9 +798,19 @@ export default function ToeflPage({
           </button>
           <Link
             href="/daftar?serviceType=TOEFL_PREDICTION"
-            className="rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-700"
+            className="dl-promo-shimmer inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-brand-700"
           >
-            Daftar Test ({formatRupiah(TOEFL_PRICE_DEFAULT)})
+            <span>Daftar Test</span>
+            {toeflPricing.hasPromo ? (
+              <span className="inline-flex items-center gap-1">
+                <span className="text-[11px] font-medium text-brand-100/80 line-through decoration-amber-300 decoration-2">
+                  {formatRupiah(toeflPricing.basePrice)}
+                </span>
+                <span>{formatRupiah(toeflPricing.finalPrice)}</span>
+              </span>
+            ) : (
+              <span>({formatRupiah(toeflPricing.finalPrice)})</span>
+            )}
           </Link>
           {waAdminUrl && (
             <a
@@ -1169,7 +1200,8 @@ export default function ToeflPage({
                   nama, skor, dan sertifikat akan di-blur dan tidak dapat
                   dicetak/diunduh
                 </strong>
-                . Untuk sertifikat penuh, daftar paket {formatRupiah(TOEFL_PRICE_DEFAULT)}.
+                . Untuk sertifikat penuh, daftar paket{" "}
+                {formatRupiah(toeflPricing.finalPrice)}.
               </div>
 
               <div className="grid gap-4 sm:grid-cols-2">
@@ -1272,7 +1304,7 @@ export default function ToeflPage({
               paymentInfo?.bankAccountName ||
               ""
             }
-            priceAmount={TOEFL_PRICE_DEFAULT}
+            priceAmount={toeflPricing.finalPrice}
           />
           <ToeflSampleAndTestimonials testimonials={testimonials} />
           <ToeflDetailsAndFaqSection />
@@ -1723,7 +1755,7 @@ export default function ToeflPage({
                         <p className="mt-1 leading-relaxed text-slate-700">
                           Daftar paket TOEFL ITP® Prediction PT. Digilearn
                           Technology Indonesia (
-                          <strong>{formatRupiah(TOEFL_PRICE_DEFAULT)}</strong>)
+                          <strong>{formatRupiah(toeflPricing.finalPrice)}</strong>)
                           untuk membuka 140 soal (Listening 50, Structure 40,
                           Reading 50), 2x kesempatan ujian, E-Book 5 Bab, &amp;
                           sertifikat PDF terverifikasi tanpa blur.

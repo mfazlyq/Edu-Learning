@@ -1329,4 +1329,150 @@ describe("Portal API Integration (PostgreSQL Test DB)", () => {
       assert.ok(materiRedirectRes.status === 307 || materiRedirectRes.status === 308);
       assert.match(materiRedirectRes.headers.get("location") || "", /\/toefl\?tab=ebook/);
   });
+
+  it("Admin mengaktifkan promo tema & diskon 10/20/30 (.999) dan memotong tagihan server-side secara otomatis", async () => {
+    const aLogin = await fetch(`${BASE_URL}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: adminEmail, password: adminPass }),
+    });
+    assert.equal(aLogin.status, 200);
+    const adminCookie = aLogin.headers.get("set-cookie")?.split(";")[0] || "";
+
+    // Diskon di luar 0/10/20/30 harus ditolak 400
+    const badDiscountRes = await fetch(`${BASE_URL}/api/admin/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({ promoDiscountPct: 15, promoTheme: "Invalid" }),
+    });
+    assert.equal(badDiscountRes.status, 400);
+
+    // Aktifkan Promo Natal -20% untuk ALL (TOEFL + Excel)
+    const enablePromoRes = await fetch(`${BASE_URL}/api/admin/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({
+        enableToefl: true,
+        enableExcelCourse: true,
+        promoDiscountPct: 20,
+        promoTheme: "Natal",
+        promoTarget: "ALL",
+      }),
+    });
+    assert.equal(enablePromoRes.status, 200);
+
+    // Halaman publik /kursus-excel & /daftar menampilkan tema promo & harga .999 terpotong
+    const excelPageRes = await fetch(`${BASE_URL}/kursus-excel`);
+    assert.equal(excelPageRes.status, 200);
+    const excelHtml = await excelPageRes.text();
+    assert.match(excelHtml, /Natal/);
+    assert.match(excelHtml, /39\.999/);
+    assert.match(excelHtml, /49\.999/);
+
+    const createdIds: string[] = [];
+
+    // Pendaftaran TOEFL dikenakan Rp 71.999 otomatis
+    const regToeflRes = await fetch(`${BASE_URL}/api/enrollments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        serviceType: "TOEFL_PREDICTION",
+        preferredMode: "FULL_SELF_STUDY",
+        applicantName: "Promo Toefl Uji",
+        applicantEmail: "promo.toefl@example.test",
+        applicantPhone: "081234500001",
+        applicantRole: "Mahasiswa",
+        antiJokiAgreed: true,
+        privacyAgreed: true,
+        paymentMethod: "TRANSFER",
+      }),
+    });
+    assert.equal(regToeflRes.status, 201);
+    const regToeflJson = await regToeflRes.json();
+    assert.equal(regToeflJson.enrollment.amountDue, 71999);
+    assert.equal(regToeflJson.enrollment.promoThemeApplied, "Natal");
+    assert.equal(regToeflJson.enrollment.promoDiscountPctApplied, 20);
+    createdIds.push(regToeflJson.enrollment.id);
+
+    // Pendaftaran Excel via Admin manual /api/excel/enroll juga otomatis Rp 39.999
+    const regExcelRes = await fetch(`${BASE_URL}/api/excel/enroll`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({
+        applicantName: "Promo Excel Uji",
+        applicantEmail: "promo.excel@example.test",
+        applicantPhone: "081234500002",
+        applicantRole: "Fresh Graduate",
+      }),
+    });
+    assert.equal(regExcelRes.status, 201);
+    const regExcelJson = await regExcelRes.json();
+    assert.equal(regExcelJson.enrollment.amountDue, 39999);
+    assert.equal(regExcelJson.enrollment.promoThemeApplied, "Natal");
+    assert.equal(regExcelJson.enrollment.promoDiscountPctApplied, 20);
+    createdIds.push(regExcelJson.enrollment.id);
+
+    // Ubah ke EXCEL_COURSE -30% -> TOEFL kembali normal 89.999, Excel jadi 34.999
+    const excelOnlyRes = await fetch(`${BASE_URL}/api/admin/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({
+        promoDiscountPct: 30,
+        promoTheme: "Tahun Baru",
+        promoTarget: "EXCEL_COURSE",
+      }),
+    });
+    assert.equal(excelOnlyRes.status, 200);
+
+    const regToeflNormalRes = await fetch(`${BASE_URL}/api/enrollments`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        serviceType: "TOEFL_PREDICTION",
+        preferredMode: "FULL_SELF_STUDY",
+        applicantName: "Promo Toefl Normal",
+        applicantEmail: "promo.toeflnormal@example.test",
+        applicantPhone: "081234500003",
+        applicantRole: "Umum",
+        antiJokiAgreed: true,
+        privacyAgreed: true,
+        paymentMethod: "TRANSFER",
+      }),
+    });
+    assert.equal(regToeflNormalRes.status, 201);
+    const regToeflNormalJson = await regToeflNormalRes.json();
+    assert.equal(regToeflNormalJson.enrollment.amountDue, 89999);
+    assert.equal(regToeflNormalJson.enrollment.promoDiscountPctApplied, 0);
+    createdIds.push(regToeflNormalJson.enrollment.id);
+
+    const regExcel30Res = await fetch(`${BASE_URL}/api/excel/enroll`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({
+        applicantName: "Promo Excel 30",
+        applicantEmail: "promo.excel30@example.test",
+        applicantPhone: "081234500004",
+        applicantRole: "Umum",
+      }),
+    });
+    assert.equal(regExcel30Res.status, 201);
+    const regExcel30Json = await regExcel30Res.json();
+    assert.equal(regExcel30Json.enrollment.amountDue, 34999);
+    assert.equal(regExcel30Json.enrollment.promoThemeApplied, "Tahun Baru");
+    assert.equal(regExcel30Json.enrollment.promoDiscountPctApplied, 30);
+    createdIds.push(regExcel30Json.enrollment.id);
+
+    // Cleanup records & reset setting ke default
+    await prisma.enrollment.deleteMany({ where: { id: { in: createdIds } } });
+    await fetch(`${BASE_URL}/api/admin/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({
+        promoDiscountPct: 0,
+        promoTheme: "",
+        promoTarget: "ALL",
+        enableExcelCourse: false,
+      }),
+    });
+  });
 });

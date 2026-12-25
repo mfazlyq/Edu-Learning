@@ -51,7 +51,19 @@ export const EXCEL_COURSE_PRICE_LABEL = formatRupiah(EXCEL_COURSE_PRICE_DEFAULT)
 export const EXCEL_WHATSAPP_PREFILL =
   "Halo Admin, saya mau daftar Kursus Excel Rp49.999";
 
-export function buildExcelRegistrationWhatsAppUrl(whatsappNumber: string) {
+export function buildExcelRegistrationWhatsAppUrl(
+  whatsappNumber: string,
+  finalPrice?: number,
+  promoLabel?: string
+) {
+  if (finalPrice && finalPrice < EXCEL_COURSE_PRICE_DEFAULT && promoLabel) {
+    return buildWhatsAppUrl(
+      whatsappNumber,
+      `Halo Admin, saya mau daftar Kursus Excel (${promoLabel} - ${formatRupiah(
+        finalPrice
+      )})`
+    );
+  }
   return buildWhatsAppUrl(whatsappNumber, EXCEL_WHATSAPP_PREFILL);
 }
 

@@ -3,6 +3,11 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveFeatureFlags } from "@/lib/features";
 import {
+  formatPromoBadgeLabel,
+  getServicePromoPricing,
+  resolvePromoConfig,
+} from "@/lib/promo";
+import {
   EXCEL_COURSE_PRICE_DEFAULT,
   TOEFL_PRICE_DEFAULT,
   buildWhatsAppUrl,
@@ -88,19 +93,31 @@ export default async function DaftarPage({
   const allowClasses = features.enableOnlineClasses || isAdmin;
   const allowToefl = features.enableToefl || isAdmin;
   const allowExcel = features.enableExcelCourse || isAdmin;
+  const promo = resolvePromoConfig(setting);
 
   const isExcelInitial = params.serviceType === "EXCEL_COURSE" && allowExcel;
   const initialFlowPrice = isExcelInitial
     ? EXCEL_COURSE_PRICE_DEFAULT
     : TOEFL_PRICE_DEFAULT;
+  const initialPricing = getServicePromoPricing(
+    isExcelInitial ? "EXCEL_COURSE" : "TOEFL_PREDICTION",
+    initialFlowPrice,
+    promo
+  );
+  const promoNote = initialPricing.hasPromo
+    ? ` [${formatPromoBadgeLabel(
+        initialPricing.promoTheme,
+        initialPricing.discountPct
+      )}]`
+    : "";
 
   const quickWaDaftarUrl = buildWhatsAppUrl(
     whatsappNumber,
     isExcelInitial
-      ? `Halo Admin, saya mau daftar Kursus Excel Rp49.999`
+      ? `Halo Admin, saya mau daftar Kursus Excel ${formatRupiah(initialPricing.finalPrice)}${promoNote}`
       : `Halo Admin ${businessName}, saya ingin mendaftar pelatihan/sertifikasi (${formatRupiah(
-          initialFlowPrice
-        )}). Mohon dibantu proses pendaftarannya.`
+          initialPricing.finalPrice
+        )}${promoNote}). Mohon dibantu proses pendaftarannya.`
   );
 
   return (
@@ -166,6 +183,7 @@ export default async function DaftarPage({
           allowClasses={allowClasses}
           allowToefl={allowToefl}
           allowExcel={allowExcel}
+          promo={promo}
         />
       </div>
     </>

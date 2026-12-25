@@ -15,6 +15,7 @@ import {
   TOEFL_PRICE_DEFAULT,
 } from "@/lib/constants";
 import { resolveFeatureFlags } from "@/lib/features";
+import { getServicePromoPricing, resolvePromoConfig } from "@/lib/promo";
 import {
   checkRateLimitAsync,
   getClientIp,
@@ -434,21 +435,35 @@ export async function POST(req: Request) {
       );
     }
 
-    // Harga dihitung mutlak di server
-    let amountDue = 0;
+    // Harga dasar & promo dihitung mutlak di server
+    let baseAmount = 0;
     if (serviceType === "FREE_TRIAL") {
-      amountDue = 0;
+      baseAmount = 0;
     } else if (serviceType === "TOEFL_PREDICTION") {
-      amountDue = TOEFL_PRICE_DEFAULT;
+      baseAmount = TOEFL_PRICE_DEFAULT;
     } else if (serviceType === "EXCEL_COURSE") {
-      amountDue = EXCEL_COURSE_PRICE_DEFAULT;
+      baseAmount = EXCEL_COURSE_PRICE_DEFAULT;
     } else if (serviceType === "CLASS_PACKAGE") {
-      amountDue = course!.pricePackage;
+      baseAmount = course!.pricePackage;
     } else if (serviceType === "CUSTOM_REQUEST") {
-      amountDue = 150000;
+      baseAmount = 150000;
     } else {
-      amountDue = course!.priceSingle;
+      baseAmount = course!.priceSingle;
     }
+
+    const promoConfig = resolvePromoConfig(flagSetting);
+    const promoPricing = getServicePromoPricing(
+      serviceType,
+      baseAmount,
+      promoConfig
+    );
+    const amountDue = promoPricing.finalPrice;
+    const promoThemeApplied = promoPricing.hasPromo
+      ? promoPricing.promoTheme || "Promo Spesial"
+      : null;
+    const promoDiscountPctApplied = promoPricing.hasPromo
+      ? promoPricing.discountPct
+      : 0;
 
     const referralCodeUsed =
       typeof body.referralCodeUsed === "string" && body.referralCodeUsed.trim()
@@ -537,6 +552,8 @@ export async function POST(req: Request) {
           referralCodeUsed,
           referrerId,
           amountDue,
+          promoThemeApplied,
+          promoDiscountPctApplied,
           paymentMethod,
           paymentProofNote,
           paymentStatus,

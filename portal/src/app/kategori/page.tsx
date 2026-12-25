@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveFeatureFlags } from "@/lib/features";
+import { resolvePromoConfig } from "@/lib/promo";
 import KategoriCatalogClient from "@/components/KategoriCatalogClient";
 
 export const dynamic = "force-dynamic";
@@ -26,11 +27,13 @@ export default async function KategoriPage() {
     setting?.businessName || "PT. Digilearn Technology Indonesia";
   const whatsappNumber = setting?.whatsappNumber || "6281291284040";
   const features = resolveFeatureFlags(setting);
+  const promo = resolvePromoConfig(setting);
   const isAdmin = user?.role === "ADMIN";
 
   return (
     <KategoriCatalogClient
       features={features}
+      promo={promo}
       isAdmin={isAdmin}
       businessName={businessName}
       whatsappNumber={whatsappNumber}

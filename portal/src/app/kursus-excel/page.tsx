@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { resolveFeatureFlags } from "@/lib/features";
+import { getServicePromoPricing, resolvePromoConfig } from "@/lib/promo";
 import { EXCEL_COURSE_PRICE } from "@/lib/excel-course";
 import FeatureUnavailableView, {
   AdminPreviewBanner,
@@ -49,6 +50,12 @@ export default async function KursusExcelPage() {
     setting?.businessName || "PT. Digilearn Technology Indonesia";
   const whatsappNumber = setting?.whatsappNumber || "6281291284040";
   const features = resolveFeatureFlags(setting);
+  const promo = resolvePromoConfig(setting);
+  const excelPricing = getServicePromoPricing(
+    "EXCEL_COURSE",
+    EXCEL_COURSE_PRICE,
+    promo
+  );
   const isAdmin = user?.role === "ADMIN";
 
   if (!features.enableExcelCourse && !isAdmin) {
@@ -86,7 +93,7 @@ export default async function KursusExcelPage() {
     },
     offers: {
       "@type": "Offer",
-      price: String(EXCEL_COURSE_PRICE),
+      price: String(excelPricing.finalPrice),
       priceCurrency: "IDR",
       availability: "https://schema.org/InStock",
       url: "https://digilearn.id/kursus-excel",
@@ -104,6 +111,7 @@ export default async function KursusExcelPage() {
       )}
       <ExcelCourseSalesClient
         whatsappNumber={whatsappNumber}
+        promo={promo}
         testimonials={approvedTestimonials.map((t) => ({
           ...t,
           createdAt: t.createdAt.toISOString(),
