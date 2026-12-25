@@ -9,7 +9,7 @@ import {
   TOEFL_PRICE_DEFAULT,
   formatRupiah,
 } from "@/lib/constants";
-import { CheckCircle2, KeyRound, ShieldAlert } from "lucide-react";
+import { Check, CheckCircle2, Copy, KeyRound, ShieldAlert, X } from "lucide-react";
 import PaymentInstructionCard, {
   type PublicPaymentInfo,
 } from "@/components/PaymentInstructionCard";
@@ -94,6 +94,8 @@ export default function RegistrationFormClient({
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [showCredentialsModal, setShowCredentialsModal] = useState(false);
+  const [copiedCredentials, setCopiedCredentials] = useState(false);
   const [createdResult, setCreatedResult] = useState<{
     registrationCode: string;
     lookupToken: string;
@@ -139,7 +141,10 @@ export default function RegistrationFormClient({
               : courseId,
           requestedTopic:
             serviceType === "CUSTOM_REQUEST" ? requestedTopic : null,
-          preferredMode,
+          preferredMode:
+            serviceType === "TOEFL_PREDICTION" || serviceType === "EXCEL_COURSE"
+              ? "FULL_SELF_STUDY"
+              : preferredMode,
           applicantName,
           applicantEmail,
           applicantPhone,
@@ -168,6 +173,8 @@ export default function RegistrationFormClient({
           applicantName: data.enrollment.applicantName,
           serviceType: data.enrollment.serviceType,
         });
+        setShowCredentialsModal(true);
+        setCopiedCredentials(false);
       }
     } catch {
       setError("Koneksi bermasalah. Silakan coba kembali.");
@@ -176,49 +183,201 @@ export default function RegistrationFormClient({
     }
   }
 
+  async function handleCopyCredentials() {
+    if (!createdResult) return;
+    const serviceName =
+      SERVICE_TYPE_LABELS[createdResult.serviceType] || createdResult.serviceType;
+    const textToCopy = [
+      `Program: ${serviceName}`,
+      `Kode Pendaftaran: ${createdResult.registrationCode}`,
+      `Token Akses: ${createdResult.lookupToken}`,
+    ].join("\n");
+
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+    } catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = textToCopy;
+      textarea.setAttribute("readonly", "");
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+    }
+    setCopiedCredentials(true);
+    window.setTimeout(() => setCopiedCredentials(false), 2500);
+  }
+
   if (createdResult) {
     return (
-      <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8">
-        <div className="flex items-center gap-3 text-emerald-700">
-          <CheckCircle2 className="h-8 w-8" />
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">
-              Pendaftaran Berhasil Disimpan!
-            </h2>
-            <p className="text-sm text-slate-600">
-              Simpan kode pendaftaran dan token akses rahasia Anda untuk
-              mengecek status, membayar, dan membuka akses ujian TOEFL (2x kesempatan).
-            </p>
-          </div>
-        </div>
+      <>
+        {showCredentialsModal && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="popup-credentials-title"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 p-4 backdrop-blur-sm"
+          >
+            <div className="relative w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl sm:p-7">
+              <button
+                type="button"
+                onClick={() => setShowCredentialsModal(false)}
+                aria-label="Tutup pop-up"
+                className="absolute right-4 top-4 rounded-xl p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+              >
+                <X className="h-5 w-5" />
+              </button>
 
-        <div className="mt-6 space-y-3 rounded-xl bg-slate-900 p-5 text-white">
-          <div>
-            <p className="text-xs uppercase tracking-wider text-slate-400">
-              Kode Pendaftaran Anda
-            </p>
-            <p className="mt-1 font-mono text-2xl font-bold tracking-wide">
-              {createdResult.registrationCode}
+              <div className="flex items-center gap-2.5 text-emerald-700">
+                <CheckCircle2 className="h-7 w-7 shrink-0" />
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                    Pendaftaran Berhasil Disimpan
+                  </span>
+                  <h2
+                    id="popup-credentials-title"
+                    className="text-lg font-extrabold text-slate-900 sm:text-xl"
+                  >
+                    Simpan Kode &amp; Token Akses Anda
+                  </h2>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-1.5 rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-950">
+                <strong className="block text-amber-900">
+                  WAJIB DISIMPAN / DI-SCREENSHOT (SS)!
+                </strong>
+                <p>
+                  Simpan atau screenshot Kode Pendaftaran dan Token Akses ini
+                  sekarang (tidak ditampilkan ulang setelah halaman ditutup).
+                </p>
+                <p>
+                  Setelah Anda melakukan transfer dan melampirkan bukti
+                  pembayaran ke Admin, Admin akan melakukan verifikasi. Jika
+                  status sudah terverifikasi, Anda dapat membuka menu{" "}
+                  <strong>Cek Status</strong> dengan Kode &amp; Token ini untuk
+                  langsung melanjutkan ke{" "}
+                  {createdResult.serviceType === "EXCEL_COURSE"
+                    ? "Portal Materi Kursus Excel"
+                    : createdResult.serviceType === "TOEFL_PREDICTION"
+                      ? "ujian TOEFL Anda"
+                      : "course / tes Anda"}
+                  .
+                </p>
+              </div>
+
+              <div className="mt-4 space-y-3 rounded-2xl bg-slate-900 p-4 text-white">
+                <div>
+                  <p className="text-[11px] uppercase tracking-wider text-slate-400">
+                    Kode Pendaftaran
+                  </p>
+                  <p className="mt-0.5 font-mono text-xl font-bold tracking-wide text-white">
+                    {createdResult.registrationCode}
+                  </p>
+                </div>
+                <div className="border-t border-slate-700 pt-2.5">
+                  <p className="flex items-center gap-1.5 text-[11px] uppercase tracking-wider text-amber-300">
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Token Akses Rahasia
+                  </p>
+                  <p className="mt-0.5 break-all font-mono text-xs text-slate-100">
+                    {createdResult.lookupToken}
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={handleCopyCredentials}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-brand-600 px-4 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-brand-700 sm:text-sm"
+                >
+                  {copiedCredentials ? (
+                    <>
+                      <Check className="h-4 w-4 text-emerald-300" />
+                      Tersalin (Kode &amp; Token)
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" />
+                      Salin Kode &amp; Token Sekaligus
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowCredentialsModal(false)}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 sm:text-sm"
+                >
+                  Tutup &amp; Lihat Pembayaran
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8">
+          <div className="flex items-center gap-3 text-emerald-700">
+            <CheckCircle2 className="h-8 w-8 shrink-0" />
+            <div>
+              <h2 className="text-xl font-bold text-slate-900">
+                Pendaftaran Berhasil Disimpan!
+              </h2>
+              <p className="text-sm text-slate-600">
+                {createdResult.serviceType === "EXCEL_COURSE"
+                  ? "Simpan atau screenshot kode pendaftaran dan token akses rahasia Anda untuk mengecek status pembayaran dan membuka Portal Materi Kursus Excel setelah konfirmasi ke Admin."
+                  : "Simpan atau screenshot kode pendaftaran dan token akses rahasia Anda untuk mengecek status, konfirmasi pembayaran ke Admin, dan membuka akses program."}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-6 space-y-3 rounded-xl bg-slate-900 p-5 text-white">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-slate-400">
+                  Kode Pendaftaran Anda
+                </p>
+                <p className="mt-1 font-mono text-2xl font-bold tracking-wide">
+                  {createdResult.registrationCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyCredentials}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-white/20"
+              >
+                {copiedCredentials ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-300" />
+                    Kode &amp; Token Tersalin
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Salin Kode &amp; Token
+                  </>
+                )}
+              </button>
+            </div>
+            <div className="border-t border-slate-700 pt-3">
+              <p className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-amber-300">
+                <KeyRound className="h-3.5 w-3.5" /> Token Akses Rahasia (Wajib disimpan / di-SS, tidak ditampilkan ulang)
+              </p>
+              <p className="mt-1 break-all font-mono text-xs text-slate-100">
+                {createdResult.lookupToken}
+              </p>
+            </div>
+            <p className="text-xs text-slate-300">
+              Total Tagihan:{" "}
+              <strong className="text-white">
+                {createdResult.amountDue === 0
+                  ? "GRATIS (Kelas Percobaan)"
+                  : formatRupiah(createdResult.amountDue)}
+              </strong>
             </p>
           </div>
-          <div className="border-t border-slate-700 pt-3">
-            <p className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-amber-300">
-              <KeyRound className="h-3.5 w-3.5" /> Token Akses Rahasia (Simpan,
-              tidak ditampilkan ulang)
-            </p>
-            <p className="mt-1 break-all font-mono text-xs text-slate-100">
-              {createdResult.lookupToken}
-            </p>
-          </div>
-          <p className="text-xs text-slate-300">
-            Total Tagihan:{" "}
-            <strong className="text-white">
-              {createdResult.amountDue === 0
-                ? "GRATIS (Kelas Percobaan)"
-                : formatRupiah(createdResult.amountDue)}
-            </strong>
-          </p>
-        </div>
 
         {createdResult.amountDue > 0 && (
           <div className="mt-6">
@@ -255,7 +414,8 @@ export default function RegistrationFormClient({
             Cek Status / Kirim Bukti Bayar
           </Link>
         </div>
-      </div>
+        </div>
+      </>
     );
   }
 
@@ -360,7 +520,8 @@ export default function RegistrationFormClient({
           )}
         </div>
 
-        {serviceType !== "TOEFL_PREDICTION" && (
+        {serviceType !== "TOEFL_PREDICTION" &&
+          serviceType !== "EXCEL_COURSE" && (
           <div className="mt-4">
             <label className="block text-xs font-semibold text-slate-700">
               Pilihan Konsep Belajar
