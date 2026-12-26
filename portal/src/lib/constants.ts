@@ -16,11 +16,13 @@ export function formatDateId(dateInput: Date | string | null | undefined): strin
   }).format(d);
 }
 
-export function buildWhatsAppUrl(phone: string, message: string): string {
+export function normalizePhoneDigits(phone: string): string {
   const cleaned = phone.replace(/[^\d]/g, "");
-  const normalized = cleaned.startsWith("0")
-    ? `62${cleaned.slice(1)}`
-    : cleaned;
+  return cleaned.startsWith("0") ? `62${cleaned.slice(1)}` : cleaned;
+}
+
+export function buildWhatsAppUrl(phone: string, message: string): string {
+  const normalized = normalizePhoneDigits(phone);
   return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
 }
 

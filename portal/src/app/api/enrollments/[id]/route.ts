@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import {
+  decryptAdminToken,
   encryptAdminToken,
   generateLookupToken,
   getCurrentUser,
@@ -9,6 +10,10 @@ import {
 } from "@/lib/auth";
 import { toPublicEnrollmentDto } from "@/lib/dto";
 import { syncVerifiedEnrollmentToMoodle } from "@/lib/moodle";
+import {
+  dispatchEnrollmentAccessWhatsApp,
+  type WaDispatchResult,
+} from "@/lib/whatsapp-gateway";
 import {
   checkRateLimitAsync,
   getClientIp,
@@ -268,6 +273,7 @@ export async function PATCH(
     let nextLookupHash = existing.lookupTokenHash;
     let nextLookupEnc = existing.lookupTokenEnc;
     let newlyGeneratedToken: string | null = null;
+    let resolvedAccessToken: string | null = null;
     if (body.regenerateAccessToken !== undefined) {
       if (body.regenerateAccessToken !== true) {
         return NextResponse.json(
@@ -278,6 +284,17 @@ export async function PATCH(
       newlyGeneratedToken = generateLookupToken();
       nextLookupHash = hashLookupToken(newlyGeneratedToken);
       nextLookupEnc = encryptAdminToken(newlyGeneratedToken);
+      resolvedAccessToken = newlyGeneratedToken;
+    } else if (nextStatus === "VERIFIED") {
+      const decrypted = decryptAdminToken(existing.lookupTokenEnc);
+      if (decrypted) {
+        resolvedAccessToken = decrypted;
+      } else {
+        newlyGeneratedToken = generateLookupToken();
+        nextLookupHash = hashLookupToken(newlyGeneratedToken);
+        nextLookupEnc = encryptAdminToken(newlyGeneratedToken);
+        resolvedAccessToken = newlyGeneratedToken;
+      }
     }
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -348,13 +365,25 @@ export async function PATCH(
       moodleSync = await syncVerifiedEnrollmentToMoodle(existing.id);
     }
 
+    let waDispatch: WaDispatchResult | null = null;
+    if (nextStatus === "VERIFIED" && resolvedAccessToken) {
+      waDispatch = await dispatchEnrollmentAccessWhatsApp({
+        phone: updated.applicantPhone,
+        applicantName: updated.applicantName,
+        serviceType: updated.serviceType,
+        registrationCode: updated.registrationCode,
+        accessToken: resolvedAccessToken,
+      });
+    }
+
     const safeEnrollment: Partial<typeof updated> = { ...updated };
     delete safeEnrollment.lookupTokenHash;
     delete safeEnrollment.lookupTokenEnc;
 
     return NextResponse.json({
       enrollment: safeEnrollment,
-      ...(newlyGeneratedToken ? { accessToken: newlyGeneratedToken } : {}),
+      ...(resolvedAccessToken ? { accessToken: resolvedAccessToken } : {}),
+      ...(waDispatch ? { waDispatch } : {}),
       moodleSync,
     });
   } catch (err) {

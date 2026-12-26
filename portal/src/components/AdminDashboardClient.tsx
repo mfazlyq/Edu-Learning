@@ -10,10 +10,14 @@ import {
   PAYMENT_STATUS_LABELS,
   SERVICE_TYPE_LABELS,
   TOEFL_PRICE_DEFAULT,
-  buildWhatsAppUrl,
   formatDateId,
   formatRupiah,
 } from "@/lib/constants";
+import {
+  buildEnrollmentAccessWaMessage,
+  buildEnrollmentAccessWaUrl,
+  type WaDispatchResult,
+} from "@/lib/whatsapp-gateway";
 import {
   PROMO_TARGET_LABELS,
   VALID_PROMO_DISCOUNTS,
@@ -42,6 +46,7 @@ import {
   Star,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
 
 interface OverviewData {
@@ -242,6 +247,15 @@ export default function AdminDashboardClient({
   const [tab, setTab] = useState<TabKey>(normalizedInitialTab);
   const [toast, setToast] = useState("");
   const [copiedRowId, setCopiedRowId] = useState("");
+  const [verifiedWaModal, setVerifiedWaModal] = useState<{
+    applicantName: string;
+    applicantPhone: string;
+    serviceType: string;
+    registrationCode: string;
+    accessToken: string;
+    waDispatch: WaDispatchResult | null;
+    copied: boolean;
+  } | null>(null);
 
   // Form states
   const [newCourseTitle, setNewCourseTitle] = useState("");
@@ -303,9 +317,34 @@ export default function AdminDashboardClient({
             : "Perlu konfirmasi ulang bukti bayar.",
       }),
     });
+    const json = await res.json().catch(() => ({}));
     if (res.ok) {
-      notify(`Status pendaftaran diperbarui menjadi ${paymentStatus}.`);
+      if (paymentStatus === "VERIFIED" && json.enrollment && json.accessToken) {
+        const dispatch = (json.waDispatch as WaDispatchResult | undefined) || null;
+        if (dispatch?.status === "SENT") {
+          notify(
+            `Pembayaran ${json.enrollment.registrationCode} terverifikasi & kode/token otomatis terkirim ke WA peserta.`
+          );
+        } else {
+          notify(
+            `Pembayaran ${json.enrollment.registrationCode} terverifikasi. Pesan WA kode & token siap dikirim.`
+          );
+          setVerifiedWaModal({
+            applicantName: json.enrollment.applicantName,
+            applicantPhone: json.enrollment.applicantPhone,
+            serviceType: json.enrollment.serviceType,
+            registrationCode: json.enrollment.registrationCode,
+            accessToken: json.accessToken,
+            waDispatch: dispatch,
+            copied: false,
+          });
+        }
+      } else {
+        notify(`Status pendaftaran diperbarui menjadi ${paymentStatus}.`);
+      }
       loadData();
+    } else {
+      notify(json.error || "Gagal memperbarui status pendaftaran.");
     }
   }
 
@@ -1004,39 +1043,17 @@ export default function AdminDashboardClient({
                             </button>
 
                             <a
-                              href={buildWhatsAppUrl(
-                                en.applicantPhone,
-                                (() => {
-                                  const origin =
-                                    typeof window !== "undefined"
-                                      ? window.location.origin
-                                      : "";
-                                  const accessLink =
-                                    en.serviceType === "TOEFL_PREDICTION"
-                                      ? `${origin}/toefl?regCode=${encodeURIComponent(
-                                          en.registrationCode
-                                        )}&regToken=${encodeURIComponent(
-                                          en.accessToken!
-                                        )}`
-                                      : en.serviceType === "EXCEL_COURSE"
-                                        ? `${origin}/kursus-excel/materi?code=${encodeURIComponent(
-                                            en.registrationCode
-                                          )}&token=${encodeURIComponent(
-                                            en.accessToken!
-                                          )}`
-                                        : `${origin}/cek-pendaftaran?code=${encodeURIComponent(
-                                            en.registrationCode
-                                          )}&token=${encodeURIComponent(
-                                            en.accessToken!
-                                          )}`;
-                                  return `Halo ${en.applicantName}, akses ${
-                                    SERVICE_TYPE_LABELS[en.serviceType] ||
-                                    en.serviceType
-                                  } Anda sudah siap:\n\nKode: ${
-                                    en.registrationCode
-                                  }\nToken: ${en.accessToken}\n\nLink langsung:\n${accessLink}`;
-                                })()
-                              )}
+                              href={buildEnrollmentAccessWaUrl({
+                                phone: en.applicantPhone,
+                                applicantName: en.applicantName,
+                                serviceType: en.serviceType,
+                                registrationCode: en.registrationCode,
+                                accessToken: en.accessToken!,
+                                origin:
+                                  typeof window !== "undefined"
+                                    ? window.location.origin
+                                    : undefined,
+                              })}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white hover:bg-emerald-700"
@@ -2237,6 +2254,115 @@ export default function AdminDashboardClient({
                 ))}
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {verifiedWaModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wa-verify-dispatch-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-4 backdrop-blur-sm"
+        >
+          <div className="relative w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setVerifiedWaModal(null)}
+              aria-label="Tutup pop-up kirim WhatsApp"
+              className="absolute right-4 top-4 rounded-xl p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="flex items-center gap-2.5 text-emerald-700">
+              <CheckCircle2 className="h-6 w-6 shrink-0" />
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+                  Pembayaran Terverifikasi
+                </span>
+                <h3
+                  id="wa-verify-dispatch-title"
+                  className="text-lg font-extrabold text-slate-900"
+                >
+                  Kirim Kode &amp; Token ke WA {verifiedWaModal.applicantName}
+                </h3>
+              </div>
+            </div>
+
+            {verifiedWaModal.waDispatch?.detail && (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950">
+                {verifiedWaModal.waDispatch.detail}
+              </div>
+            )}
+
+            <pre className="mt-3 max-h-56 overflow-y-auto whitespace-pre-wrap rounded-2xl border border-slate-200 bg-slate-50 p-3.5 font-mono text-[11px] leading-relaxed text-slate-800">
+              {buildEnrollmentAccessWaMessage({
+                applicantName: verifiedWaModal.applicantName,
+                serviceType: verifiedWaModal.serviceType,
+                registrationCode: verifiedWaModal.registrationCode,
+                accessToken: verifiedWaModal.accessToken,
+                origin:
+                  typeof window !== "undefined"
+                    ? window.location.origin
+                    : undefined,
+              })}
+            </pre>
+
+            <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+              <a
+                href={buildEnrollmentAccessWaUrl({
+                  phone: verifiedWaModal.applicantPhone,
+                  applicantName: verifiedWaModal.applicantName,
+                  serviceType: verifiedWaModal.serviceType,
+                  registrationCode: verifiedWaModal.registrationCode,
+                  accessToken: verifiedWaModal.accessToken,
+                  origin:
+                    typeof window !== "undefined"
+                      ? window.location.origin
+                      : undefined,
+                })}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => setVerifiedWaModal(null)}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Buka &amp; Kirim via WhatsApp
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  const text = buildEnrollmentAccessWaMessage({
+                    applicantName: verifiedWaModal.applicantName,
+                    serviceType: verifiedWaModal.serviceType,
+                    registrationCode: verifiedWaModal.registrationCode,
+                    accessToken: verifiedWaModal.accessToken,
+                    origin:
+                      typeof window !== "undefined"
+                        ? window.location.origin
+                        : undefined,
+                  });
+                  navigator.clipboard?.writeText(text);
+                  setVerifiedWaModal((prev) =>
+                    prev ? { ...prev, copied: true } : null
+                  );
+                }}
+                className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-xs font-bold text-slate-800 hover:bg-slate-50"
+              >
+                {verifiedWaModal.copied ? (
+                  <>
+                    <Check className="h-4 w-4 text-emerald-600" />
+                    Tersalin
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-4 w-4" />
+                    Salin Pesan
+                  </>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

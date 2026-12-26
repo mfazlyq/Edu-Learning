@@ -427,6 +427,16 @@ export default function RegistrationFormClient({
         )}
 
         <div className="mt-6 flex flex-wrap gap-3">
+          {createdResult.serviceType === "TOEFL_PREDICTION" && (
+            <Link
+              href={`/toefl?regCode=${encodeURIComponent(
+                createdResult.registrationCode
+              )}&regToken=${encodeURIComponent(createdResult.lookupToken)}`}
+              className="rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-brand-700"
+            >
+              Masuk Ujian TOEFL (Setelah Verifikasi)
+            </Link>
+          )}
           {createdResult.serviceType === "EXCEL_COURSE" && (
             <Link
               href={`/kursus-excel/materi?code=${encodeURIComponent(

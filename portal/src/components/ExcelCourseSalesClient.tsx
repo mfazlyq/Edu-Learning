@@ -160,14 +160,12 @@ export default function ExcelCourseSalesClient({
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <a
-                href={whatsappCtaUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                href="/daftar?serviceType=EXCEL_COURSE"
                 className="dl-promo-shimmer inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3.5 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-950/30 transition hover:bg-emerald-400"
               >
-                <MessageCircle className="h-4 w-4" />
-                <span>Daftar via WhatsApp Admin —</span>
+                <GraduationCap className="h-4 w-4" />
+                <span>Daftar Kursus Excel —</span>
                 {excelPricing.hasPromo ? (
                   <span className="inline-flex items-center gap-1.5">
                     <span className="text-xs font-medium text-slate-900/60 line-through decoration-rose-600 decoration-2">
@@ -180,13 +178,22 @@ export default function ExcelCourseSalesClient({
                 ) : (
                   <span>{formatRupiah(excelPricing.finalPrice)}</span>
                 )}
-              </a>
+              </Link>
               <a
                 href="/api/excel/download?file=modul-1-data-cleaning.xlsx"
                 className="inline-flex items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
               >
                 <Download className="h-4 w-4" />
                 Unduh Pratinjau Modul 1 Gratis (.xlsx)
+              </a>
+              <a
+                href={whatsappCtaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/15 px-4 py-3.5 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/25"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Tanya Admin WA
               </a>
             </div>
 
@@ -260,17 +267,24 @@ export default function ExcelCourseSalesClient({
               </ul>
 
               <div className="mt-6 space-y-2.5">
+                <Link
+                  href="/daftar?serviceType=EXCEL_COURSE"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                >
+                  <GraduationCap className="h-4 w-4" />
+                  Daftar Kursus Excel Sekarang
+                </Link>
                 <a
                   href={whatsappCtaUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-2.5 text-xs font-bold text-emerald-900 transition hover:bg-emerald-100"
                 >
                   <MessageCircle className="h-4 w-4" />
-                  Daftar Sekarang via WhatsApp Admin
+                  Tanya / Konfirmasi via WhatsApp Admin
                 </a>
                 <p className="text-center text-[11px] leading-relaxed text-slate-500">
-                  Admin WhatsApp <strong>0812-9128-4040</strong> akan memandu transfer bank dan menerbitkan Kode &amp; Token akses belajar secara langsung.
+                  Anda langsung menerima Kode &amp; Token akses, lalu konfirmasi transfer ke WhatsApp Admin <strong>0812-9128-4040</strong>.
                 </p>
               </div>
             </div>
@@ -842,14 +856,21 @@ export default function ExcelCourseSalesClient({
             </div>
           )}
           <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              href="/daftar?serviceType=EXCEL_COURSE"
+              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400"
+            >
+              <GraduationCap className="h-4 w-4" />
+              Daftar Kursus Excel Sekarang
+            </Link>
             <a
               href={whatsappCtaUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-500 px-6 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400"
+              className="inline-flex items-center gap-2 rounded-xl border border-emerald-400/50 px-5 py-3 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/15"
             >
               <MessageCircle className="h-4 w-4" />
-              Daftar via WhatsApp (0812-9128-4040)
+              Tanya WA Admin (0812-9128-4040)
             </a>
             <Link
               href="/kursus-excel/materi"

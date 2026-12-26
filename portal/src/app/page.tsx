@@ -11,6 +11,7 @@ import {
 import { resolveFeatureFlags } from "@/lib/features";
 import { getServicePromoPricing, resolvePromoConfig } from "@/lib/promo";
 import { AnimatedPromoPrice } from "@/components/PromoPriceVisual";
+import { DigilearnHeroProofMockup } from "@/components/WebsiteCategoryMockup";
 import { SITE_PROFILE } from "@/lib/site-profile";
 import {
   RotatingPillarText,
@@ -231,16 +232,11 @@ export default async function HomePage() {
                     </span>{" "}
                     &amp; Sertifikat Digital Terverifikasi
                   </h1>
-                  <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                    Ikuti ujian simulasi bahasa Inggris terstandar 3 seksi
-                    lengkap dari {businessName}{" "}
-                    <strong className="font-semibold text-slate-800">
-                      {SITE_PROFILE.targetAudienceLine}
-                    </strong>{" "}
-                    Sudah termasuk{" "}
-                    <strong>E-Book Panduan Strategi 5 Bab (PDF)</strong>,{" "}
-                    <strong>2x kesempatan mengerjakan</strong>, serta
-                    sertifikat digital ber-token kriptografi.
+                  <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
+                    Ujian simulasi online 3 seksi (140 soal, skala 310–677)
+                    dengan <strong>2x kesempatan tes</strong>, bonus E-Book 5
+                    Bab, dan sertifikat terverifikasi token untuk mahasiswa dan
+                    pelamar kerja.
                   </p>
                 </div>
               ) : (
@@ -249,11 +245,12 @@ export default async function HomePage() {
                     Solusi <RotatingPillarText /> Terpadu untuk Bisnis, Lembaga
                     &amp; Talenta
                   </h1>
-                  <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                    Partner teknologi dan edukasi terpadu dari {businessName} —
-                    termasuk program{" "}
-                    <strong>TOEFL ITP® Prediction Test</strong>{" "}
-                    {SITE_PROFILE.targetAudienceLine}
+                  <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">
+                    Platform pembelajaran &amp; sertifikasi mandiri{" "}
+                    {businessName} — mulai dari{" "}
+                    <strong>TOEFL ITP Prediction Test</strong>,{" "}
+                    <strong>Kursus Excel untuk Tes Kerja</strong>, hingga{" "}
+                    <strong>Jasa Pembuatan Website</strong>.
                   </p>
                 </div>
               )}
@@ -262,84 +259,51 @@ export default async function HomePage() {
                 className="dl-hero-stagger mt-7 flex flex-wrap items-center gap-3"
                 style={{ animationDelay: "160ms" }}
               >
-                {features.enableWebsiteService && (
-                  <Link
-                    href="/pembuatan-website"
-                    className="group inline-flex items-center gap-2 rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-amber-300 shadow-sm transition hover:bg-slate-800"
-                  >
-                    <Globe className="h-4 w-4" />
-                    Jasa Pembuatan Website
-                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-[3px]" />
-                  </Link>
-                )}
-                {features.enableWebSolutions && (
-                  <Link
-                    href="/solusi-it"
-                    className="group inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
-                  >
-                    Konsultasi Sistem IT
-                    <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-[3px]" />
-                  </Link>
-                )}
                 {features.enableToefl && (
-                  <>
-                    <Link
-                      href="/toefl"
-                      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 sm:w-auto"
-                    >
-                      <Award className="h-4 w-4" />
-                      TOEFL ITP Prediction Test ({formatRupiah(toeflPricing.finalPrice)})
-                    </Link>
-                    <Link
-                      href="/toefl?pack=quick-sim#paket-ujian"
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950 transition hover:bg-amber-100 sm:w-auto"
-                    >
-                      <Sparkles className="h-4 w-4 text-amber-700" />
-                      Coba Simulasi Gratis (15 Soal)
-                    </Link>
-                  </>
-                )}
-                {features.enableToefl && onlyToeflActive && (
-                  <>
-                    <Link
-                      href="/toefl?tab=ebook"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-brand-200 bg-brand-50 px-4 py-3 text-sm font-semibold text-brand-700 transition hover:bg-brand-100"
-                    >
-                      <BookOpen className="h-4 w-4" />
-                      Lihat E-Book Materi
-                    </Link>
-                    <Link
-                      href="/cek-sertifikat"
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                    >
-                      <ShieldCheck className="h-4 w-4 text-emerald-600" />
-                      Verifikasi Sertifikat
-                    </Link>
-                  </>
-                )}
-                {features.enableLmsServices && (
                   <Link
-                    href="/lms"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    href="/toefl"
+                    className="group inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 sm:w-auto"
                   >
-                    Layanan LMS Lembaga
-                  </Link>
-                )}
-                {features.enableOnlineClasses && (
-                  <Link
-                    href="/kelas"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-                  >
-                    Katalog Kelas
+                    <Award className="h-4 w-4" />
+                    TOEFL ITP Prediction Test ({formatRupiah(toeflPricing.finalPrice)})
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-[3px]" />
                   </Link>
                 )}
                 {features.enableExcelCourse && (
                   <Link
                     href="/kursus-excel"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-900 transition hover:bg-emerald-100"
+                    className="group inline-flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 px-5 py-3 text-sm font-semibold text-emerald-950 transition hover:bg-emerald-100 sm:w-auto"
                   >
                     <FileSpreadsheet className="h-4 w-4 text-emerald-700" />
-                    Kursus Excel ({formatRupiah(excelPricing.finalPrice)})
+                    Kursus Excel untuk Tes Kerja ({formatRupiah(excelPricing.finalPrice)})
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-[3px]" />
+                  </Link>
+                )}
+                {features.enableToefl && (
+                  <Link
+                    href="/toefl?pack=quick-sim#paket-ujian"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-950 transition hover:bg-amber-100 sm:w-auto"
+                  >
+                    <Sparkles className="h-4 w-4 text-amber-700" />
+                    Simulasi Gratis (15 Soal)
+                  </Link>
+                )}
+                {!onlyToeflActive && (
+                  <Link
+                    href="/kategori"
+                    className="group inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50 sm:w-auto"
+                  >
+                    Program &amp; Layanan
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-[3px]" />
+                  </Link>
+                )}
+                {onlyToeflActive && (
+                  <Link
+                    href="/cek-sertifikat"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                  >
+                    <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                    Cek Sertifikat
                   </Link>
                 )}
               </div>
@@ -782,11 +746,18 @@ export default async function HomePage() {
 
                 <div className="flex flex-col gap-3 lg:col-span-4 lg:items-end">
                   <Link
-                    href="/kursus-excel"
+                    href="/daftar?serviceType=EXCEL_COURSE"
                     className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-emerald-400 lg:w-auto"
                   >
+                    <GraduationCap className="h-4 w-4" />
+                    Daftar Kursus Excel ({formatRupiah(excelPricing.finalPrice)})
+                  </Link>
+                  <Link
+                    href="/kursus-excel"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/20 lg:w-auto"
+                  >
                     <FileSpreadsheet className="h-4 w-4" />
-                    Lihat Kursus Excel ({formatRupiah(excelPricing.finalPrice)})
+                    Detail Kurikulum &amp; Modul Gratis
                   </Link>
                   <Link
                     href="/kursus-excel/materi"
@@ -973,15 +944,67 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* 5. Trust Block: Verifikasi Sertifikat & Kepatuhan */}
+      {/* 5. Bukti Nyata Platform & Verifikasi Sertifikat */}
       <section className="border-t border-slate-200 bg-slate-50 py-16">
-        <div
-          className={`mx-auto grid gap-8 px-4 sm:px-6 lg:px-8 ${
-            features.enableToefl
-              ? "max-w-7xl lg:grid-cols-2"
-              : "max-w-3xl grid-cols-1"
-          }`}
-        >
+        <div className="mx-auto max-w-7xl space-y-10 px-4 sm:px-6 lg:px-8">
+          <ScrollReveal>
+            <div className="grid items-center gap-8 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 lg:grid-cols-12">
+              <div className="space-y-4 lg:col-span-5">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Bukti Nyata Sistem Berjalan
+                </span>
+                <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+                  Coba Gratis &amp; Cek Keasliannya Sebelum Mendaftar
+                </h2>
+                <p className="text-sm leading-relaxed text-slate-600">
+                  Tidak perlu menebak isi platformnya. Anda bisa mencoba langsung
+                  simulasi soal gratis, mengunduh file latihan Excel pertama,
+                  dan menguji sistem verifikasi sertifikat di halaman resmi{" "}
+                  <strong>digilearn.id</strong>.
+                </p>
+                <div className="flex flex-wrap gap-2.5 pt-1">
+                  {features.enableToefl && (
+                    <Link
+                      href="/toefl?pack=quick-sim#paket-ujian"
+                      className="group inline-flex items-center gap-1.5 rounded-xl bg-brand-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-brand-700"
+                    >
+                      Coba Simulasi TOEFL Gratis
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-[3px]" />
+                    </Link>
+                  )}
+                  {features.enableExcelCourse && (
+                    <a
+                      href="/api/excel/download?file=modul-1-data-cleaning.xlsx"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-bold text-emerald-900 transition hover:bg-emerald-100"
+                    >
+                      <FileSpreadsheet className="h-3.5 w-3.5 text-emerald-700" />
+                      Unduh Modul 1 Excel Gratis (.xlsx)
+                    </a>
+                  )}
+                  <Link
+                    href="/cek-sertifikat"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-800 transition hover:bg-slate-50"
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
+                    Cek Sertifikat Online
+                  </Link>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7">
+                <DigilearnHeroProofMockup />
+              </div>
+            </div>
+          </ScrollReveal>
+
+          <div
+            className={`grid gap-8 ${
+              features.enableToefl
+                ? "lg:grid-cols-2"
+                : "mx-auto max-w-3xl grid-cols-1"
+            }`}
+          >
           {features.enableToefl && (
             <ScrollReveal>
               <div className="h-full rounded-2xl border border-slate-800 bg-slate-900 p-6 text-white shadow-lg sm:p-8">
@@ -1061,6 +1084,7 @@ export default async function HomePage() {
               </div>
             </div>
           </ScrollReveal>
+        </div>
         </div>
       </section>
     </div>
