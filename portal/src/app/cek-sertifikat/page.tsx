@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import ExcelCertificate from "@/components/ExcelCertificate";
 import DigilearnCertificate from "@/components/DigilearnCertificate";
+import { ScrollReveal } from "@/components/motion/MotionPrimitives";
 import { formatDateId } from "@/lib/constants";
 
 interface ExcelVerifyResponse {
@@ -108,7 +109,8 @@ function VerifyContent() {
 
   return (
     <div className="print-page-container mx-auto max-w-5xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
-      <div className="no-print rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+      <ScrollReveal>
+        <div className="no-print rounded-3xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200 hover:border-brand-300 hover:shadow-md sm:p-8">
         <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800">
           <ShieldCheck className="h-4 w-4" />
           Verifikasi Resmi PT. Digilearn Technology Indonesia
@@ -144,10 +146,12 @@ function VerifyContent() {
             <span>{error}</span>
           </div>
         )}
-      </div>
+        </div>
+      </ScrollReveal>
 
       {excelResult && (
-        <div className="print-cert-outer space-y-5 rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8">
+        <ScrollReveal>
+          <div className="print-cert-outer space-y-5 rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="no-print flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div className="flex items-start gap-3">
               <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-600" />
@@ -203,11 +207,13 @@ function VerifyContent() {
             certificateCode={excelResult.certificate.certificateCode}
             completedAt={excelResult.certificate.completedAt}
           />
-        </div>
+          </div>
+        </ScrollReveal>
       )}
 
       {toeflResult && (
-        <div className="print-cert-outer space-y-5 rounded-3xl border border-blue-200 bg-white p-6 shadow-sm sm:p-8">
+        <ScrollReveal>
+          <div className="print-cert-outer space-y-5 rounded-3xl border border-blue-200 bg-white p-6 shadow-sm sm:p-8">
           <div className="no-print flex items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div className="flex items-start gap-3">
               <Award className="mt-0.5 h-6 w-6 shrink-0 text-blue-600" />
@@ -242,7 +248,8 @@ function VerifyContent() {
             verificationLink={`https://digilearn.id/cek-sertifikat?code=${toeflResult.attempt.certificateCode}`}
             isPreviewOnly={toeflResult.attempt.isPreviewOnly}
           />
-        </div>
+          </div>
+        </ScrollReveal>
       )}
 
       <div className="no-print text-center text-xs text-slate-500">

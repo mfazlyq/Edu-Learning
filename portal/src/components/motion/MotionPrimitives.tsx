@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Cpu, GraduationCap, ShieldCheck } from "lucide-react";
+import { Cpu, GraduationCap, Plus, ShieldCheck } from "lucide-react";
 
 /**
  * Scroll-triggered stagger container using IntersectionObserver.
@@ -51,11 +51,75 @@ export function ScrollReveal({
     <div
       ref={ref}
       style={{ transitionDelay: `${delay}ms` }}
-      className={`transition-all duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] ${
-        visible ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"
+      className={`transition-[transform,opacity] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
+        visible ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"
       } ${className}`}
     >
       {children}
+    </div>
+  );
+}
+
+/**
+ * Reusable accessible accordion item with smooth grid-template-rows height
+ * animation and "+" rotating 45deg to "x".
+ */
+export function SmoothAccordionItem({
+  question,
+  answer,
+  isOpen,
+  onToggle,
+  variant = "brand",
+}: {
+  question: string;
+  answer: string;
+  isOpen: boolean;
+  onToggle: () => void;
+  variant?: "brand" | "website";
+}) {
+  const containerCls =
+    variant === "website"
+      ? isOpen
+        ? "border-[#0F172A] bg-white ring-2 ring-amber-300/70 shadow-sm"
+        : "border-slate-200 bg-white hover:border-brand-300 hover:shadow-xs"
+      : isOpen
+        ? "border-brand-500 bg-brand-50/25 ring-1 ring-brand-500/25 shadow-sm"
+        : "border-slate-200 bg-white hover:border-brand-300 hover:shadow-xs";
+
+  return (
+    <div
+      className={`overflow-hidden rounded-2xl border transition-all duration-200 ${containerCls}`}
+    >
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={onToggle}
+        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left text-xs font-bold text-slate-900 transition-colors hover:text-brand-700 sm:text-sm"
+      >
+        <span>{question}</span>
+        <span
+          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors duration-200 ${
+            isOpen
+              ? variant === "website"
+                ? "bg-[#0F172A] text-amber-300"
+                : "bg-brand-100 text-brand-700"
+              : "bg-slate-100 text-slate-600"
+          }`}
+        >
+          <Plus
+            className={`h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none ${
+              isOpen ? "rotate-45" : "rotate-0"
+            }`}
+          />
+        </span>
+      </button>
+      <div className="dl-accordion-panel" data-open={isOpen ? "true" : "false"}>
+        <div className="dl-accordion-inner">
+          <div className="border-t border-slate-100 px-5 py-3.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
+            {answer}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

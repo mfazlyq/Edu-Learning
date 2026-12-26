@@ -1,7 +1,17 @@
+"use client";
+
+import { useState } from "react";
 import { BookOpen, HelpCircle, ListChecks } from "lucide-react";
 import { SITE_PROFILE, TOEFL_FAQS } from "@/lib/site-profile";
+import {
+  ScrollReveal,
+  SmoothAccordionItem,
+} from "@/components/motion/MotionPrimitives";
 
 export default function ToeflDetailsAndFaqSection() {
+  const [openFaqId, setOpenFaqId] = useState<string | null>(
+    "cpns-bumn-beasiswa"
+  );
   return (
     <section
       id="detail-tes-faq"
@@ -9,7 +19,8 @@ export default function ToeflDetailsAndFaqSection() {
       className="no-print mt-10 space-y-8 scroll-mt-24"
     >
       {/* Detail Tes */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+      <ScrollReveal>
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all duration-200 hover:border-brand-300 hover:shadow-md sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-[11px] font-bold text-brand-700">
@@ -56,44 +67,42 @@ export default function ToeflDetailsAndFaqSection() {
             </p>
           </div>
         </div>
-      </div>
+        </div>
+      </ScrollReveal>
 
       {/* FAQ */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-4">
-          <HelpCircle className="h-5 w-5 text-brand-600" />
-          <div>
-            <h2 className="text-xl font-extrabold text-slate-900">
-              Pertanyaan yang Sering Diajukan (FAQ)
-            </h2>
-            <p className="text-xs text-slate-500">
-              Informasi jujur mengenai format soal, skor, sertifikat, pembayaran,
-              dan batas penggunaan sertifikat Prediction.
-            </p>
+      <ScrollReveal delay={70}>
+        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-7">
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-4">
+            <HelpCircle className="h-5 w-5 text-brand-600" />
+            <div>
+              <h2 className="text-xl font-extrabold text-slate-900">
+                Pertanyaan yang Sering Diajukan (FAQ)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Informasi jujur mengenai format soal, skor, sertifikat, pembayaran,
+                dan batas penggunaan sertifikat Prediction.
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-3">
+            {TOEFL_FAQS.map((faq) => {
+              const isOpen = openFaqId === faq.id;
+              return (
+                <SmoothAccordionItem
+                  key={faq.id}
+                  question={faq.question}
+                  answer={faq.answer}
+                  isOpen={isOpen}
+                  onToggle={() => setOpenFaqId(isOpen ? null : faq.id)}
+                  variant="brand"
+                />
+              );
+            })}
           </div>
         </div>
-
-        <div className="mt-5 divide-y divide-slate-200">
-          {TOEFL_FAQS.map((faq) => (
-            <details
-              key={faq.id}
-              className="group py-3.5 open:pb-4"
-              open={faq.id === "cpns-bumn-beasiswa"}
-            >
-              <summary className="flex cursor-pointer list-none items-start justify-between gap-3 text-sm font-bold text-slate-900 transition hover:text-brand-700">
-                <span>{faq.question}</span>
-                <span className="mt-0.5 shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 group-open:bg-brand-100 group-open:text-brand-800">
-                  <span className="group-open:hidden">+</span>
-                  <span className="hidden group-open:inline">−</span>
-                </span>
-              </summary>
-              <p className="mt-2.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                {faq.answer}
-              </p>
-            </details>
-          ))}
-        </div>
-      </div>
+      </ScrollReveal>
     </section>
   );
 }

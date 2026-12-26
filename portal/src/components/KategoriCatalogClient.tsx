@@ -30,6 +30,7 @@ import {
   type ServicePromoPricing,
 } from "@/lib/promo";
 import { AnimatedPromoPrice } from "@/components/PromoPriceVisual";
+import { ScrollReveal } from "@/components/motion/MotionPrimitives";
 import { buildExcelRegistrationWhatsAppUrl } from "@/lib/excel-course";
 import { resolvePembuatanWebsiteWhatsapp } from "@/lib/website-templates";
 
@@ -264,7 +265,8 @@ export default function KategoriCatalogClient({
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-4 py-12 sm:px-6 lg:px-8">
       {/* Header */}
-      <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-6">
+      <ScrollReveal>
+        <div className="flex flex-wrap items-end justify-between gap-4 border-b border-slate-200 pb-6">
         <div className="max-w-2xl">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
             <BookOpen className="h-3.5 w-3.5" />
@@ -290,7 +292,8 @@ export default function KategoriCatalogClient({
             className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-10 pr-4 text-xs text-slate-900 focus:border-brand-600 focus:outline-none sm:text-sm"
           />
         </div>
-      </div>
+        </div>
+      </ScrollReveal>
 
       {/* Category Pills */}
       <div className="flex flex-wrap items-center gap-2">
@@ -330,13 +333,13 @@ export default function KategoriCatalogClient({
         </div>
       ) : (
         <div className="grid gap-6 lg:grid-cols-2">
-          {items.map((item) => {
+          {items.map((item, idx) => {
             const Icon = item.icon;
             return (
-              <div
-                key={item.id}
-                className={`flex flex-col justify-between rounded-3xl border p-6 shadow-sm transition hover:shadow-md ${item.accent}`}
-              >
+              <ScrollReveal key={item.id} delay={idx * 70} className="h-full">
+                <div
+                  className={`flex h-full flex-col justify-between rounded-3xl border p-6 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-md ${item.accent}`}
+                >
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
@@ -384,10 +387,10 @@ export default function KategoriCatalogClient({
                 <div className="mt-6 flex flex-wrap items-center gap-2.5">
                   <Link
                     href={item.href}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800"
+                    className="group inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800"
                   >
                     {item.ctaLabel}
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-[3px]" />
                   </Link>
 
                   {item.secondaryHref &&
@@ -421,7 +424,8 @@ export default function KategoriCatalogClient({
                     </a>
                   )}
                 </div>
-              </div>
+                </div>
+              </ScrollReveal>
             );
           })}
         </div>

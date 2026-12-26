@@ -8,7 +8,6 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -33,7 +32,10 @@ import {
   CategoryFullPagePreview,
   DigilearnHeroProofMockup,
 } from "@/components/WebsiteCategoryMockup";
-import { ScrollReveal } from "@/components/motion/MotionPrimitives";
+import {
+  ScrollReveal,
+  SmoothAccordionItem,
+} from "@/components/motion/MotionPrimitives";
 
 interface WebsiteShowcaseClientProps {
   businessName: string;
@@ -234,10 +236,10 @@ export default function WebsiteShowcaseClient({
                 </a>
                 <a
                   href="#portofolio-digilearn"
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-slate-800 transition hover:bg-slate-50 sm:w-auto"
+                  className="group inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-slate-300 bg-white px-6 py-3.5 text-sm font-bold text-slate-800 transition hover:bg-slate-50 sm:w-auto"
                 >
                   Lihat Portofolio
-                  <ArrowRight className="h-4 w-4 text-slate-500" />
+                  <ArrowRight className="h-4 w-4 text-slate-500 transition-transform duration-200 group-hover:translate-x-[3px]" />
                 </a>
               </div>
 
@@ -375,7 +377,7 @@ export default function WebsiteShowcaseClient({
               return (
                 <article
                   key={cat.id}
-                  className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+                  className="flex flex-col justify-between rounded-3xl border border-slate-200 bg-white p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
                 >
                   <div>
                     <button
@@ -732,32 +734,14 @@ export default function WebsiteShowcaseClient({
             {WEBSITE_FAQS.map((faq, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div
+                <SmoothAccordionItem
                   key={faq.q}
-                  className={`rounded-2xl border transition ${
-                    isOpen
-                      ? "border-[#0F172A] bg-white ring-2 ring-amber-300/70 shadow-sm"
-                      : "border-slate-200 bg-white hover:border-slate-300"
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left text-xs font-bold text-[#0F172A] sm:text-sm"
-                  >
-                    <span>{faq.q}</span>
-                    <ChevronDown
-                      className={`h-4 w-4 shrink-0 text-slate-500 transition ${
-                        isOpen ? "rotate-180 text-[#0F172A]" : ""
-                      }`}
-                    />
-                  </button>
-                  {isOpen && (
-                    <div className="border-t border-slate-100 px-5 py-4 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                      {faq.a}
-                    </div>
-                  )}
-                </div>
+                  question={faq.q}
+                  answer={faq.a}
+                  isOpen={isOpen}
+                  onToggle={() => setOpenFaq(isOpen ? null : idx)}
+                  variant="website"
+                />
               );
             })}
           </div>

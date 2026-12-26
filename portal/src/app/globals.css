@@ -68,6 +68,29 @@ body {
   animation: dlFadeUp 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+.dl-hero-stagger {
+  animation: dlFadeUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dl-accordion-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 200ms ease-out;
+}
+
+.dl-accordion-panel[data-open="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.dl-accordion-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
 .dl-float-slow {
   animation: dlFloatSlow 5.5s ease-in-out infinite;
 }
@@ -109,11 +132,16 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .dl-fade-up,
+  .dl-hero-stagger,
   .dl-float-slow,
   .dl-marquee-track,
   .dl-circuit-line,
   .dl-promo-shimmer::after {
     animation: none !important;
+  }
+
+  .dl-accordion-panel {
+    transition: none !important;
   }
 }
 

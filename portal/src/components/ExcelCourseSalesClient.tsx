@@ -43,6 +43,10 @@ import {
 } from "@/lib/promo";
 import ExcelCertificate from "@/components/ExcelCertificate";
 import { AnimatedPromoPrice } from "@/components/PromoPriceVisual";
+import {
+  ScrollReveal,
+  SmoothAccordionItem,
+} from "@/components/motion/MotionPrimitives";
 
 export interface PublicExcelTestimonial {
   id: string;
@@ -362,18 +366,17 @@ export default function ExcelCourseSalesClient({
         </div>
 
         <div className="mt-4 space-y-3">
-          {EXCEL_COURSE_MODULES.map((mod) => {
+          {EXCEL_COURSE_MODULES.map((mod, idx) => {
             const isOpen = openModule === mod.number;
             return (
-              <div
-                key={mod.number}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-              >
-                <button
-                  type="button"
-                  onClick={() => setOpenModule(isOpen ? null : mod.number)}
-                  className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-slate-50 sm:px-6"
-                >
+              <ScrollReveal key={mod.number} delay={idx * 65}>
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => setOpenModule(isOpen ? null : mod.number)}
+                    className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition hover:bg-slate-50 sm:px-6"
+                  >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="rounded-lg bg-slate-900 px-2.5 py-0.5 text-xs font-bold text-white">
@@ -406,14 +409,18 @@ export default function ExcelCourseSalesClient({
                     </p>
                   </div>
                   <ChevronDown
-                    className={`h-5 w-5 shrink-0 text-slate-500 transition-transform ${
+                    className={`h-5 w-5 shrink-0 text-slate-500 transition-transform duration-200 ${
                       isOpen ? "rotate-180" : ""
                     }`}
                   />
                 </button>
 
-                {isOpen && (
-                  <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6">
+                <div
+                  className="dl-accordion-panel"
+                  data-open={isOpen ? "true" : "false"}
+                >
+                  <div className="dl-accordion-inner">
+                    <div className="border-t border-slate-100 bg-slate-50/70 px-5 py-4 sm:px-6">
                     <p className="text-xs leading-relaxed text-slate-700 sm:text-sm">
                       {mod.studyGuideId}
                     </p>
@@ -462,9 +469,11 @@ export default function ExcelCourseSalesClient({
                         </a>
                       </div>
                     )}
+                    </div>
                   </div>
-                )}
-              </div>
+                </div>
+                </div>
+              </ScrollReveal>
             );
           })}
         </div>
@@ -791,46 +800,33 @@ export default function ExcelCourseSalesClient({
       )}
 
       {/* FAQ SECTION */}
-      <section className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
-        <div className="text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
-            <HelpCircle className="h-3.5 w-3.5" />
-            Pertanyaan yang Sering Diajukan
-          </span>
-          <h2 className="mt-2 text-2xl font-bold text-slate-900">
-            FAQ Kursus Excel Digilearn
-          </h2>
-        </div>
+      <ScrollReveal>
+        <section className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
+          <div className="text-center">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-700">
+              <HelpCircle className="h-3.5 w-3.5" />
+              Pertanyaan yang Sering Diajukan
+            </span>
+            <h2 className="mt-2 text-2xl font-bold text-slate-900">
+              FAQ Kursus Excel Digilearn
+            </h2>
+          </div>
 
-        <div className="mt-6 space-y-3">
-          {EXCEL_COURSE_FAQS.map((faq, idx) => {
-            const isOpen = openFaq === idx;
-            return (
-              <div
-                key={faq.question}
-                className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"
-              >
-                <button
-                  type="button"
-                  onClick={() => setOpenFaq(isOpen ? null : idx)}
-                  className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left font-semibold text-slate-900 transition hover:bg-slate-50"
-                >
-                  <span className="text-sm">{faq.question}</span>
-                  <ChevronDown
-                    className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${
-                      isOpen ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                {isOpen && (
-                  <div className="border-t border-slate-100 px-5 py-3.5 text-xs leading-relaxed text-slate-600 sm:text-sm">
-                    {faq.answer}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
+          <div className="mt-6 space-y-3">
+            {EXCEL_COURSE_FAQS.map((faq, idx) => {
+              const isOpen = openFaq === idx;
+              return (
+                <SmoothAccordionItem
+                  key={faq.question}
+                  question={faq.question}
+                  answer={faq.answer}
+                  isOpen={isOpen}
+                  onToggle={() => setOpenFaq(isOpen ? null : idx)}
+                  variant="brand"
+                />
+              );
+            })}
+          </div>
 
         {/* BOTTOM CTA */}
         <div className="mt-10 rounded-3xl bg-slate-950 p-6 text-center text-white sm:p-8">
@@ -863,7 +859,8 @@ export default function ExcelCourseSalesClient({
             </Link>
           </div>
         </div>
-      </section>
+        </section>
+      </ScrollReveal>
     </div>
   );
 }

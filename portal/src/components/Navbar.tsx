@@ -142,7 +142,7 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
                     <ChevronDown className="h-3.5 w-3.5 text-slate-400 transition group-hover:rotate-180" />
                   </Link>
 
-                  <div className="pointer-events-none invisible absolute left-0 top-full z-50 pt-1.5 opacity-0 transition group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100">
+                  <div className="pointer-events-none invisible absolute left-0 top-full z-50 translate-y-1 pt-1.5 opacity-0 transition-all duration-200 ease-out group-hover:pointer-events-auto group-hover:visible group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:translate-y-0 group-focus-within:opacity-100 motion-reduce:transition-none">
                     <div className="w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
                       <Link
                         href="/kategori"
@@ -227,19 +227,32 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
         </div>
 
         <button
+          type="button"
+          aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className={`rounded-lg p-2 text-slate-600 hover:bg-slate-100 ${mobileToggleCls}`}
+          className={`rounded-lg p-2 text-slate-600 transition-colors hover:bg-slate-100 ${mobileToggleCls}`}
           aria-label="Toggle Menu"
         >
           {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </div>
 
-      {open && (
-        <div
-          className={`border-t border-slate-200 bg-white px-4 py-3 ${mobileToggleCls}`}
-        >
-          <div className="flex flex-col gap-1">
+      <div
+        aria-hidden={!open}
+        className={`dl-accordion-panel border-t bg-white ${mobileToggleCls} ${
+          open
+            ? "pointer-events-auto border-slate-200"
+            : "pointer-events-none border-transparent"
+        }`}
+        data-open={open ? "true" : "false"}
+      >
+        <div className="dl-accordion-inner">
+          <div
+            className={`px-4 py-3 transition-transform duration-200 ease-out motion-reduce:transition-none ${
+              open ? "translate-y-0" : "-translate-y-1.5"
+            }`}
+          >
+            <div className="flex flex-col gap-1">
             {navItems.map((item) => (
               <div key={item.href}>
                 <Link
@@ -309,9 +322,10 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
                 Masuk
               </Link>
             )}
+            </div>
           </div>
         </div>
-      )}
+      </div>
     </header>
   );
 }
