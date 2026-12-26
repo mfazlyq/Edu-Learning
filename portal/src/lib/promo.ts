@@ -10,8 +10,8 @@ export const VALID_PROMO_TARGETS = new Set<string>([
 
 export const PROMO_TARGET_LABELS: Record<PromoTarget, string> = {
   ALL: "Semua Program (TOEFL & Kursus Excel)",
-  TOEFL_PREDICTION: "Khusus TOEFL ITP® Prediction",
-  EXCEL_COURSE: "Khusus Kursus Excel Tes Kerja",
+  TOEFL_PREDICTION: "Khusus TOEFL ITP Prediction Test",
+  EXCEL_COURSE: "Khusus Kursus Excel untuk Tes Kerja",
 };
 
 export interface PromoConfig {

@@ -57,7 +57,7 @@ export default function Footer({
               {features.enableWebSolutions && (
                 <li>
                   <Link href="/solusi-it" className="hover:text-white">
-                    Jasa Web &amp; Sistem Informasi Custom
+                    Sistem Informasi &amp; Solusi IT Custom
                   </Link>
                 </li>
               )}
@@ -72,12 +72,12 @@ export default function Footer({
                 <>
                   <li>
                     <Link href="/kategori" className="hover:text-white">
-                      Semua Kategori Program &amp; Course
+                      Program &amp; Layanan
                     </Link>
                   </li>
                   <li>
                     <Link href="/toefl" className="hover:text-white">
-                      TOEFL ITP® Prediction Test
+                      TOEFL ITP Prediction Test
                     </Link>
                   </li>
                   <li>
@@ -98,6 +98,13 @@ export default function Footer({
                 <li>
                   <Link href="/kursus-excel" className="hover:text-white">
                     Kursus Excel untuk Tes Kerja
+                  </Link>
+                </li>
+              )}
+              {features.enableWebsiteService && (
+                <li>
+                  <Link href="/pembuatan-website" className="hover:text-white">
+                    Jasa Pembuatan Website (Sekolah, Lembaga &amp; Bisnis)
                   </Link>
                 </li>
               )}

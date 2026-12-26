@@ -8,6 +8,7 @@ export const dynamic = "force-dynamic";
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   let enableToefl = true;
+  let enableWebsiteService = false;
   let enableWebSolutions = false;
   let enableLmsServices = false;
   let enableOnlineClasses = false;
@@ -19,6 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     });
     const flags = resolveFeatureFlags(setting);
     enableToefl = flags.enableToefl;
+    enableWebsiteService = flags.enableWebsiteService;
     enableWebSolutions = flags.enableWebSolutions;
     enableLmsServices = flags.enableLmsServices;
     enableOnlineClasses = flags.enableOnlineClasses;
@@ -50,6 +52,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly",
       priority: 0.85,
     },
+    ...(enableWebsiteService
+      ? [
+          {
+            url: `${SITE_URL}/pembuatan-website`,
+            lastModified: now,
+            changeFrequency: "weekly" as const,
+            priority: 0.8,
+          },
+        ]
+      : []),
     ...(enableWebSolutions
       ? [
           {

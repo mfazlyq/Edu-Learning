@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title:
-    "Tes TOEFL Prediction Online 2x Kesempatan + Sertifikat Terverifikasi | Digilearn",
+    "TOEFL ITP Prediction Test Online 2x Kesempatan + Sertifikat Terverifikasi | Digilearn",
   description:
     "Portal TOEFL ITP Prediction Test online 140 soal (Listening 50, Structure 40, Reading 50) dengan 2x kesempatan, nilai tertinggi masuk sertifikat PDF terverifikasi, plus simulasi gratis 15 soal.",
 };

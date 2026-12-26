@@ -502,7 +502,7 @@ export default function RegistrationFormClient({
               )}
               {allowExcel && (
                 <option value="EXCEL_COURSE">
-                  Kursus Excel Tes Kerja &amp; Kantoran —{" "}
+                  Kursus Excel untuk Tes Kerja —{" "}
                   {formatRupiah(excelPricing.finalPrice)}
                   {excelPricing.hasPromo
                     ? ` (Normal ${formatRupiah(excelPricing.basePrice)} · ${formatPromoBadgeLabel(

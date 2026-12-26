@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
   ArrowRight,
   CheckCircle2,
@@ -28,20 +27,9 @@ interface ItSolutionsClientProps {
 
 const SERVICE_CATALOG = [
   {
-    badge: "Web Presence",
-    title: "Website Company Profile & Portal Bisnis",
-    desc: "Website resmi perusahaan, sekolah, klinik, atau instansi dengan desain modern, responsif di semua perangkat, dan struktur SEO yang rapi.",
-    deliverables: [
-      "Desain UI/UX profesional sesuai identitas brand/PT",
-      "Halaman layanan, profil legalitas, dan CTA WhatsApp terintegrasi",
-      "Optimasi kecepatan muat & keamanan header HTTP",
-    ],
-    icon: Globe,
-  },
-  {
     badge: "Custom Software",
     title: "Sistem Informasi & Aplikasi Web Custom",
-    desc: "Pengembangan aplikasi operasional sesuai alur kerja bisnis Anda—mulai dari portal pendaftaran, manajemen peserta, inventory, hingga laporan.",
+    desc: "Pengembangan aplikasi operasional sesuai alur kerja bisnis Anda—mulai dari portal pendaftaran, manajemen peserta, inventory, HR, hingga laporan.",
     deliverables: [
       "Arsitektur full-stack modern (Next.js, TypeScript, PostgreSQL)",
       "Hak akses berbasis peran (Admin, Staf, Pengajar, Pengguna)",
@@ -52,7 +40,7 @@ const SERVICE_CATALOG = [
   {
     badge: "Integrasi Sistem",
     title: "Portal Pembayaran, QRIS & Integrasi API",
-    desc: "Menghubungkan website atau aplikasi internal Anda dengan alur pembayaran, verifikasi token, notifikasi WhatsApp, maupun sistem LMS.",
+    desc: "Menghubungkan sistem internal Anda dengan alur pembayaran, verifikasi token, notifikasi WhatsApp, maupun layanan pihak ketiga.",
     deliverables: [
       "Alur checkout, kode pendaftaran unik, dan QR Code pembayaran",
       "Dashboard verifikasi transaksi & rekap komisi/mitra",
@@ -61,15 +49,26 @@ const SERVICE_CATALOG = [
     icon: Workflow,
   },
   {
-    badge: "Infrastruktur & LMS",
-    title: "Setup Server, Backup & LMS Terisolasi",
-    desc: "Penyiapan lingkungan produksi berbasis Docker, Nginx HTTPS, PostgreSQL, serta strategi backup dan uji pemulihan berkala.",
+    badge: "Infrastruktur VPS",
+    title: "Setup Server, Docker, HTTPS & Backup",
+    desc: "Penyiapan lingkungan produksi berbasis Docker, Nginx HTTPS, PostgreSQL terisolasi, serta strategi backup dan uji pemulihan berkala.",
     deliverables: [
       "Konfigurasi HTTPS/TLS & isolasi database per proyek/klien",
       "Skrip backup harian terkompresi + validasi SHA-256",
       "Pendampingan tim operasional & dokumentasi teknis lengkap",
     ],
     icon: Database,
+  },
+  {
+    badge: "Automasi & Dashboard",
+    title: "Dashboard Manajemen & Otomasi Operasional",
+    desc: "Panel admin terpusat untuk memantau KPI, verifikasi dokumen, manajemen sertifikat kriptografi, hingga pelaporan real-time.",
+    deliverables: [
+      "Kontrol dashboard operasional & ekspor laporan",
+      "Verifikasi sertifikat digital / dokumen berbasis token",
+      "Monitoring kesehatan sistem & rate limiting keamanan",
+    ],
+    icon: Globe,
   },
 ];
 
@@ -103,14 +102,14 @@ export default function ItSolutionsClient({
   const [name, setName] = useState("");
   const [organization, setOrganization] = useState("");
   const [serviceNeed, setServiceNeed] = useState(
-    "Website Company Profile & Portal Bisnis"
+    "Sistem Informasi & Aplikasi Web Custom"
   );
   const [notes, setNotes] = useState("");
 
   function handleConsultSubmit(e: React.FormEvent) {
     e.preventDefault();
     const msg = [
-      `Halo Tim ${businessName}, saya ingin berkonsultasi mengenai jasa Web & Sistem IT.`,
+      `Halo Tim ${businessName}, saya ingin berkonsultasi mengenai Sistem Informasi & Solusi IT.`,
       `Nama: ${name.trim() || "-"}`,
       `Instansi / Usaha: ${organization.trim() || "-"}`,
       `Kebutuhan: ${serviceNeed}`,
@@ -125,7 +124,7 @@ export default function ItSolutionsClient({
 
   const directWaUrl = buildWhatsAppUrl(
     whatsappNumber,
-    `Halo Tim ${businessName}, saya ingin diskusi kebutuhan pembuatan Website / Sistem Informasi untuk instansi atau usaha saya.`
+    `Halo Tim ${businessName}, saya ingin diskusi kebutuhan Sistem Informasi / Solusi IT untuk instansi atau usaha saya.`
   );
 
   return (
@@ -138,16 +137,15 @@ export default function ItSolutionsClient({
             <div className="dl-fade-up lg:col-span-7">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-200 bg-brand-50 px-3.5 py-1 text-xs font-bold text-brand-800">
                 <Sparkles className="h-3.5 w-3.5" />
-                Divisi Pengembangan Software &amp; IT Solutions — {businessName}
+                Divisi Sistem Informasi &amp; Solusi IT — {businessName}
               </span>
               <h1 className="mt-4 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-5xl sm:leading-tight">
-                Jasa Pembuatan Website &amp; Sistem Informasi yang Rapi, Aman, dan
-                Siap Berkembang
+                Sistem Informasi, Integrasi API &amp; Infrastruktur IT yang Aman
               </h1>
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-slate-600">
-                Dari website profil perusahaan hingga sistem informasi custom
-                dengan portal pembayaran, manajemen akses berbasis peran, dan
-                arsitektur produksi yang siap di-scale.
+                Fokus pengembangan aplikasi operasional custom, portal
+                pembayaran, dashboard manajemen berbasis peran, dan arsitektur
+                server produksi yang siap di-scale.
               </p>
 
               <div className="mt-7 flex flex-wrap gap-3">
@@ -155,7 +153,7 @@ export default function ItSolutionsClient({
                   href="#konsultasi-proyek"
                   className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-brand-700"
                 >
-                  Ajukan Konsultasi Proyek
+                  Ajukan Konsultasi Sistem IT
                   <ArrowRight className="h-4 w-4" />
                 </a>
                 <a
@@ -167,12 +165,6 @@ export default function ItSolutionsClient({
                   <MessageCircle className="h-4 w-4" />
                   Chat WhatsApp Admin
                 </a>
-                <Link
-                  href="/lms"
-                  className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-100"
-                >
-                  Lihat Paket LMS Lembaga
-                </Link>
               </div>
             </div>
 
@@ -380,8 +372,8 @@ export default function ItSolutionsClient({
                     {item.title}
                   </option>
                 ))}
-                <option value="Konsultasi Gabungan (Web + LMS + Asesmen)">
-                  Konsultasi Gabungan (Web + LMS + Asesmen)
+                <option value="Konsultasi Arsitektur Sistem IT Custom">
+                  Konsultasi Arsitektur Sistem IT Custom
                 </option>
               </select>
             </div>

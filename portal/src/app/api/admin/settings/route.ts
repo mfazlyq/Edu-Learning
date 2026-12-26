@@ -28,6 +28,7 @@ const ALLOWED_SETTINGS_KEYS = new Set([
   "enableLmsServices",
   "enableOnlineClasses",
   "enableExcelCourse",
+  "enableWebsiteService",
   "targetLeads",
   "targetTrials",
   "targetPaid",
@@ -184,6 +185,7 @@ export async function PATCH(req: Request) {
       "enableLmsServices",
       "enableOnlineClasses",
       "enableExcelCourse",
+      "enableWebsiteService",
     ] as const) {
       if (body[flagField] !== undefined) {
         const check = parseStrictBoolean(body[flagField], flagField);

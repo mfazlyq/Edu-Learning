@@ -248,11 +248,11 @@ function VerifyContent() {
       <div className="no-print text-center text-xs text-slate-500">
         Ingin mempelajari program sertifikasi? Lihat{" "}
         <Link href="/toefl" className="font-semibold text-blue-700 underline">
-          TOEFL ITP&reg; Prediction
+          TOEFL ITP Prediction Test
         </Link>{" "}
         atau{" "}
         <Link href="/kursus-excel" className="font-semibold text-emerald-700 underline">
-          Kursus Excel Tes Kerja
+          Kursus Excel untuk Tes Kerja
         </Link>
         .
       </div>

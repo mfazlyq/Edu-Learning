@@ -18,9 +18,10 @@ interface FloatingWhatsAppWidgetProps {
 }
 
 const TOPIC_MAP = {
-  web: "Pembuatan Web & Sistem",
+  website: "Jasa Pembuatan Website & Pilih Template",
+  web: "Sistem Informasi & Solusi IT",
   lms: "Layanan LMS Sekolah/Kampus",
-  toefl: "Tes & Token TOEFL Prediction",
+  toefl: "TOEFL ITP Prediction Test & Token",
   kelas: "Kelas Online / Program Lain",
   general: "Informasi Layanan Perusahaan",
 } as const;
@@ -28,6 +29,12 @@ const TOPIC_MAP = {
 const GREETING_DISMISSED_KEY = "dl_wa_greeting_dismissed";
 
 function inferTopicFromPath(pathname: string, availableTopics: string[]): string {
+  if (
+    pathname.startsWith("/pembuatan-website") &&
+    availableTopics.includes(TOPIC_MAP.website)
+  ) {
+    return TOPIC_MAP.website;
+  }
   if (pathname.startsWith("/solusi-it") && availableTopics.includes(TOPIC_MAP.web)) {
     return TOPIC_MAP.web;
   }
@@ -54,6 +61,7 @@ export default function FloatingWhatsAppWidget({
   const pathname = usePathname() || "/";
 
   const availableTopics: string[] = [
+    ...(features.enableWebsiteService ? [TOPIC_MAP.website] : []),
     ...(features.enableWebSolutions ? [TOPIC_MAP.web] : []),
     ...(features.enableLmsServices ? [TOPIC_MAP.lms] : []),
     ...(features.enableToefl ? [TOPIC_MAP.toefl] : []),
@@ -73,6 +81,7 @@ export default function FloatingWhatsAppWidget({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     pathname,
+    features.enableWebsiteService,
     features.enableWebSolutions,
     features.enableLmsServices,
     features.enableToefl,

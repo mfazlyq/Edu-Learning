@@ -62,6 +62,7 @@ interface OverviewData {
     enableLmsServices: boolean;
     enableOnlineClasses: boolean;
     enableExcelCourse: boolean;
+    enableWebsiteService: boolean;
     targetLeads: number;
     targetTrials: number;
     targetPaid: number;
@@ -538,6 +539,7 @@ export default function AdminDashboardClient({
         enableLmsServices: settingsDraft.enableLmsServices,
         enableOnlineClasses: settingsDraft.enableOnlineClasses,
         enableExcelCourse: settingsDraft.enableExcelCourse,
+        enableWebsiteService: settingsDraft.enableWebsiteService,
         targetLeads: settingsDraft.targetLeads,
         targetTrials: settingsDraft.targetTrials,
         targetPaid: settingsDraft.targetPaid,
@@ -605,7 +607,8 @@ export default function AdminDashboardClient({
       | "enableWebSolutions"
       | "enableLmsServices"
       | "enableOnlineClasses"
-      | "enableExcelCourse",
+      | "enableExcelCourse"
+      | "enableWebsiteService",
     label: string,
     nextValue: boolean
   ) {
@@ -762,12 +765,13 @@ export default function AdminDashboardClient({
               Pengaturan Lengkap →
             </button>
           </div>
-          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             {(
               [
-                { field: "enableToefl", label: "TOEFL Prediction" },
-                { field: "enableExcelCourse", label: "Kursus Excel" },
-                { field: "enableWebSolutions", label: "Web & Sistem IT" },
+                { field: "enableToefl", label: "TOEFL ITP Prediction Test" },
+                { field: "enableExcelCourse", label: "Kursus Excel untuk Tes Kerja" },
+                { field: "enableWebsiteService", label: "Jasa Pembuatan Website" },
+                { field: "enableWebSolutions", label: "Sistem Informasi & IT" },
                 { field: "enableLmsServices", label: "Layanan LMS" },
                 { field: "enableOnlineClasses", label: "Kelas Online" },
               ] as const
@@ -1733,26 +1737,32 @@ export default function AdminDashboardClient({
               </span>
             </div>
 
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {(
                 [
                   {
                     field: "enableToefl",
-                    label: "TOEFL Prediction",
+                    label: "TOEFL ITP Prediction Test",
                     href: "/toefl",
                     desc: "Ujian simulasi, skor, token & verifikasi sertifikat",
                   },
                   {
                     field: "enableExcelCourse",
-                    label: "Kursus Excel",
+                    label: "Kursus Excel untuk Tes Kerja",
                     href: "/kursus-excel",
                     desc: "Kursus 5 modul tes kerja, tugas .xlsx & sertifikat",
                   },
                   {
+                    field: "enableWebsiteService",
+                    label: "Jasa Pembuatan Website",
+                    href: "/pembuatan-website",
+                    desc: "Katalog template/theme website siap pakai (terpisah dari IT & LMS)",
+                  },
+                  {
                     field: "enableWebSolutions",
-                    label: "Web & Sistem IT",
+                    label: "Sistem Informasi & IT",
                     href: "/solusi-it",
-                    desc: "Jasa company profile, web app custom & konsultasi",
+                    desc: "Aplikasi operasional custom, integrasi API & setup server",
                   },
                   {
                     field: "enableLmsServices",
@@ -1995,7 +2005,7 @@ export default function AdminDashboardClient({
                         </div>
                         <div className="rounded-xl border border-white/10 bg-white/5 p-3">
                           <p className="text-[11px] text-slate-300">
-                            Kursus Excel Tes Kerja
+                            Kursus Excel untuk Tes Kerja
                           </p>
                           <div className="mt-1">
                             <AnimatedPromoPrice

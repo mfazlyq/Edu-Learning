@@ -24,6 +24,7 @@ model SiteSetting {
   enableLmsServices             Boolean  @default(false)
   enableOnlineClasses           Boolean  @default(false)
   enableExcelCourse             Boolean  @default(false)
+  enableWebsiteService          Boolean  @default(false)
   targetLeads                   Int      @default(100)
   targetTrials                  Int      @default(40)
   targetPaid                    Int      @default(15)

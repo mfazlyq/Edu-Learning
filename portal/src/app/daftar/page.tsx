@@ -26,7 +26,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "Daftar Pelatihan & Sertifikasi | Digilearn",
   description:
-    "Formulir pendaftaran TOEFL ITP Prediction Test (Rp89.999) dan Kursus Excel Tes Kerja (Rp49.999) PT. Digilearn Technology Indonesia via Transfer Bank BCA.",
+    "Formulir pendaftaran TOEFL ITP Prediction Test (Rp89.999) dan Kursus Excel untuk Tes Kerja (Rp49.999) PT. Digilearn Technology Indonesia via Transfer Bank BCA.",
 };
 
 export default async function DaftarPage({

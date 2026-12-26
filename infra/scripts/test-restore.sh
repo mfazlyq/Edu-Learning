@@ -1,5 +1,5 @@
-#!/usr/bin/env bash
 # Uji Pemulihan Nyata (Restore Drill — Non-Destruktif)
+#!/usr/bin/env bash
 # Memvalidasi manifest, SHA256SUMS seluruh file, integritas arsip, restore DB Moodle & Portal ke DB sementara,
 # ekstraksi Moodledata ke folder sementara, verifikasi data, dan pembersihan otomatis via trap.
 # Status akhir PASS hanya jika SELURUH komponen wajib berhasil dipulihkan & diverifikasi.

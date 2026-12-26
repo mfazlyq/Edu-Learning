@@ -1475,4 +1475,67 @@ describe("Portal API Integration (PostgreSQL Test DB)", () => {
       }),
     });
   });
+
+  it("Pembuatan Website: terpisah dari Sistem IT & LMS, toggle enableWebsiteService default OFF & showcase template saat aktif", async () => {
+    const aLogin = await fetch(`${BASE_URL}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: adminEmail, password: adminPass }),
+    });
+    assert.equal(aLogin.status, 200);
+    const adminCookie = aLogin.headers.get("set-cookie")?.split(";")[0] || "";
+
+    // Saat enableWebsiteService = false, publik melihat status pemeliharaan/pengembangan
+    const pubOffRes = await fetch(`${BASE_URL}/pembuatan-website`);
+    assert.equal(pubOffRes.status, 200);
+    const pubOffHtml = await pubOffRes.text();
+    assert.match(pubOffHtml, /Dalam Pengembangan/i);
+    assert.equal(pubOffHtml.includes("Landing Page Promosi"), false);
+
+    // Admin tetap bisa preview saat OFF
+    const adminPreviewRes = await fetch(`${BASE_URL}/pembuatan-website`, {
+      headers: { Cookie: adminCookie },
+    });
+    assert.equal(adminPreviewRes.status, 200);
+    const adminPreviewHtml = await adminPreviewRes.text();
+    assert.match(adminPreviewHtml, /Mode Preview Admin/);
+    assert.match(adminPreviewHtml, /Landing Page Promosi/);
+
+    // Aktifkan Pembuatan Website & periksa pemisahan menu di /pembuatan-website serta /kategori
+    const enableRes = await fetch(`${BASE_URL}/api/admin/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({
+        enableWebsiteService: true,
+        enableWebSolutions: true,
+        enableLmsServices: true,
+      }),
+    });
+    assert.equal(enableRes.status, 200);
+
+    const pubOnRes = await fetch(`${BASE_URL}/pembuatan-website`);
+    assert.equal(pubOnRes.status, 200);
+    const pubOnHtml = await pubOnRes.text();
+    assert.match(pubOnHtml, /Landing Page Promosi/);
+    assert.match(pubOnHtml, /Company Profile/);
+    assert.match(pubOnHtml, /Hubungi admin untuk penawaran/);
+    assert.match(pubOnHtml, /digilearn\.id/);
+    assert.equal(pubOnHtml.includes("dribbble.com"), false);
+
+    const kategoriRes = await fetch(`${BASE_URL}/kategori`);
+    assert.equal(kategoriRes.status, 200);
+    const kategoriHtml = await kategoriRes.text();
+    assert.ok(kategoriHtml.includes('href="/pembuatan-website"'));
+    assert.ok(kategoriHtml.includes('href="/solusi-it"'));
+    assert.ok(kategoriHtml.includes('href="/lms"'));
+
+    // Kembalikan flag ke default OFF
+    await fetch(`${BASE_URL}/api/admin/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: adminCookie },
+      body: JSON.stringify({
+        enableWebsiteService: false,
+      }),
+    });
+  });
 });

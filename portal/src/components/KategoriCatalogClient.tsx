@@ -31,6 +31,7 @@ import {
 } from "@/lib/promo";
 import { AnimatedPromoPrice } from "@/components/PromoPriceVisual";
 import { buildExcelRegistrationWhatsAppUrl } from "@/lib/excel-course";
+import { resolvePembuatanWebsiteWhatsapp } from "@/lib/website-templates";
 
 interface KategoriCatalogClientProps {
   features: FeatureFlags;
@@ -45,7 +46,8 @@ type CategoryFilter =
   | "ALL"
   | "BAHASA"
   | "SKILL_KERJA"
-  | "KELAS_SOLUSI";
+  | "WEBSITE"
+  | "SISTEM_LMS";
 
 export default function KategoriCatalogClient({
   features,
@@ -83,15 +85,15 @@ export default function KategoriCatalogClient({
         id: "toefl",
         category: "BAHASA" as const,
         categoryLabel: "Sertifikasi Bahasa",
-        title: "TOEFL ITP® Prediction Test + E-Book 5 Bab",
+        title: "TOEFL ITP Prediction Test",
         subtitle:
-          "Ujian simulasi bahasa Inggris 3 seksi lengkap (140 soal, 310–677) beserta E-Book Strategi 5 Bab dalam 1 halaman terpadu.",
+          "Ujian simulasi bahasa Inggris 3 seksi lengkap (140 soal, 310–677) lengkap dengan bonus E-Book Strategi 5 Bab dalam 1 halaman terpadu.",
         priceLabel: formatRupiah(toeflPricing.finalPrice),
         promoPricing: toeflPricing as ServicePromoPricing | null,
         priceNote: "2x kesempatan ujian (ambil skor tertinggi)",
         enabled: features.enableToefl,
         href: "/toefl",
-        ctaLabel: "Buka TOEFL & E-Book",
+        ctaLabel: "Buka TOEFL ITP Prediction Test",
         secondaryHref: "/toefl?pack=quick-sim#paket-ujian",
         secondaryLabel: "Coba Simulasi Gratis (15 Soal)",
         icon: GraduationCap,
@@ -107,7 +109,7 @@ export default function KategoriCatalogClient({
         id: "excel",
         category: "SKILL_KERJA" as const,
         categoryLabel: "Skill Kerja & Kantoran",
-        title: "Kursus Excel untuk Tes Kerja & Kantoran",
+        title: "Kursus Excel untuk Tes Kerja",
         subtitle:
           "Kurikulum praktik 5 modul (Data Cleaning, VLOOKUP/XLOOKUP, SUMIFS, PivotTable Dashboard, Studi Kasus Gaji & Stok) dengan pemeriksa file .xlsx otomatis.",
         priceLabel: formatRupiah(excelPricing.finalPrice),
@@ -131,7 +133,7 @@ export default function KategoriCatalogClient({
       },
       {
         id: "kelas",
-        category: "KELAS_SOLUSI" as const,
+        category: "SISTEM_LMS" as const,
         categoryLabel: "Kelas Pendampingan",
         title: "Katalog Kelas Online (3 Konsep Belajar)",
         subtitle: `${
@@ -154,8 +156,33 @@ export default function KategoriCatalogClient({
         ],
       },
       {
+        id: "pembuatan-website",
+        category: "WEBSITE" as const,
+        categoryLabel: "Jasa Pembuatan Website",
+        title: "Jasa Pembuatan Website",
+        subtitle:
+          "12 kategori website untuk sekolah, lembaga & bisnis (Landing Page, Company Profile, Sekolah/Lembaga, LMS, UMKM, Toko Online, hingga Klinik) dibangun oleh tim digilearn.id.",
+        priceLabel: "Hubungi Admin",
+        promoPricing: null as ServicePromoPricing | null,
+        priceNote: "Penawaran biaya dibicarakan sesuai kebutuhan via WA Admin",
+        enabled: features.enableWebsiteService,
+        href: "/pembuatan-website",
+        ctaLabel: "Lihat Jasa Pembuatan Website",
+        externalPrimaryWa: buildWhatsAppUrl(
+          resolvePembuatanWebsiteWhatsapp(whatsappNumber),
+          `Halo Admin ${businessName} (0812-9128-4040), saya ingin konsultasi layanan Jasa Pembuatan Website.`
+        ),
+        icon: Globe,
+        accent: "border-amber-200 bg-amber-50/40",
+        badgeCls: "bg-[#0F172A] text-amber-300",
+        highlights: [
+          "Paket Landing Page, Company Profile, & LMS / Sistem",
+          "Portofolio nyata: platform digilearn.id (TOEFL & Kursus Excel)",
+        ],
+      },
+      {
         id: "lms",
-        category: "KELAS_SOLUSI" as const,
+        category: "SISTEM_LMS" as const,
         categoryLabel: "Infrastruktur Edukasi",
         title: "Instalasi & Sewa LMS Moodle Terisolasi",
         subtitle:
@@ -176,26 +203,26 @@ export default function KategoriCatalogClient({
       },
       {
         id: "solusi-it",
-        category: "KELAS_SOLUSI" as const,
-        categoryLabel: "Teknologi & Web Custom",
-        title: "Jasa Pembuatan Website & Sistem Informasi",
+        category: "SISTEM_LMS" as const,
+        categoryLabel: "Sistem IT Custom",
+        title: "Sistem Informasi, API & Infrastruktur IT",
         subtitle:
-          "Pengembangan portal perusahaan, web app operasional custom, integrasi API/pembayaran, dan setup VPS.",
+          "Pengembangan aplikasi web operasional custom, integrasi pembayaran/API, dashboard internal, dan setup VPS/Docker.",
         priceLabel: "Konsultasi Gratis",
         promoPricing: null as ServicePromoPricing | null,
-        priceNote: "Estimasi proyek sesuai cakupan fitur",
+        priceNote: "Estimasi proyek sesuai cakupan sistem",
         enabled: features.enableWebSolutions,
         href: "/solusi-it",
-        ctaLabel: "Lihat Solusi Web & IT",
+        ctaLabel: "Lihat Solusi Sistem IT",
         externalPrimaryWa: buildWhatsAppUrl(
           whatsappNumber,
-          `Halo Tim ${businessName}, saya ingin konsultasi jasa pembuatan website atau sistem informasi.`
+          `Halo Tim ${businessName}, saya ingin konsultasi pengembangan Sistem Informasi atau infrastruktur IT.`
         ),
         icon: Globe,
         accent: "border-slate-200 bg-slate-50/80",
         badgeCls: "bg-slate-900 text-white",
         highlights: [
-          "Company profile, portal akademik, HR, inventory, & API",
+          "Portal akademik, HR, inventory, dashboard & integrasi REST API",
           "Deployment Docker, reverse proxy HTTPS, & monitoring",
         ],
       },
@@ -227,10 +254,11 @@ export default function KategoriCatalogClient({
   ]);
 
   const filterButtons: { key: CategoryFilter; label: string }[] = [
-    { key: "ALL", label: "Semua Kategori" },
+    { key: "ALL", label: "Semua Program & Layanan" },
     { key: "BAHASA", label: "Sertifikasi Bahasa" },
     { key: "SKILL_KERJA", label: "Skill Kerja & Excel" },
-    { key: "KELAS_SOLUSI", label: "Kelas & Solusi Digital" },
+    { key: "WEBSITE", label: "Jasa Pembuatan Website" },
+    { key: "SISTEM_LMS", label: "Sistem IT, LMS & Kelas" },
   ];
 
   return (
@@ -240,10 +268,10 @@ export default function KategoriCatalogClient({
         <div className="max-w-2xl">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-1 text-xs font-bold text-brand-700">
             <BookOpen className="h-3.5 w-3.5" />
-            Kategori Program &amp; Course Digilearn
+            Program &amp; Layanan Digilearn
           </span>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
-            Pilih Program Belajar &amp; Sertifikasi
+            Program &amp; Layanan Belajar serta Sertifikasi
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-slate-600">
             Semua layanan course, simulasi ujian, dan pelatihan skill kerja{" "}

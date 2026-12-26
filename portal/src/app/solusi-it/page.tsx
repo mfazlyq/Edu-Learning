@@ -23,7 +23,7 @@ export default async function SolusiItPage() {
   if (!features.enableWebSolutions && !isAdmin) {
     return (
       <FeatureUnavailableView
-        featureName="Pembuatan Website & Sistem Informasi"
+        featureName="Sistem Informasi & Solusi IT"
         businessName={businessName}
         whatsappNumber={whatsappNumber}
         enableToefl={features.enableToefl}
@@ -34,7 +34,7 @@ export default async function SolusiItPage() {
   return (
     <>
       {!features.enableWebSolutions && isAdmin && (
-        <AdminPreviewBanner featureLabel="Web & Sistem Informasi (/solusi-it)" />
+        <AdminPreviewBanner featureLabel="Sistem Informasi & Solusi IT (/solusi-it)" />
       )}
       <ItSolutionsClient
         businessName={businessName}

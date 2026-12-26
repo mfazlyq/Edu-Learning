@@ -67,7 +67,7 @@ export default function FeatureUnavailableView({
               className="inline-flex items-center gap-2 rounded-xl bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700"
             >
               <Award className="h-4 w-4" />
-              Buka TOEFL Prediction
+              Buka TOEFL ITP Prediction Test
             </Link>
           )}
           <a

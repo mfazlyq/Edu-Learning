@@ -47,16 +47,16 @@ export const metadata: Metadata = {
 
 const IT_DIVISIONS = [
   {
-    icon: Globe,
-    title: "Website Company Profile & Portal",
-    description:
-      "Tampilan korporat modern, SEO-ready, responsif, dan terintegrasi langsung dengan kontak WhatsApp resmi perusahaan.",
-  },
-  {
     icon: Code2,
     title: "Sistem Informasi & Web App Custom",
     description:
       "Aplikasi operasional khusus seperti portal akademik, HR/absensi, inventory, booking, dan dashboard eksekutif.",
+  },
+  {
+    icon: Globe,
+    title: "Portal Operasional & Manajemen Peran",
+    description:
+      "Dashboard admin terintegrasi dengan hak akses Admin, Staf, Pengajar, dan Peserta yang terpisah ketat.",
   },
   {
     icon: CreditCard,
@@ -99,6 +99,7 @@ export default async function HomePage() {
 
   const onlyToeflActive =
     features.enableToefl &&
+    !features.enableWebsiteService &&
     !features.enableWebSolutions &&
     !features.enableLmsServices &&
     !features.enableOnlineClasses &&
@@ -108,17 +109,31 @@ export default async function HomePage() {
     whatsappNumber,
     onlyToeflActive
       ? `Halo Tim ${businessName}, saya ingin bertanya terkait pendaftaran atau token TOEFL ITP® Prediction.`
-      : `Halo Tim ${businessName}, saya ingin konsultasi terkait jasa pembuatan website/sistem atau layanan LMS.`
+      : `Halo Tim ${businessName}, saya ingin konsultasi terkait layanan website, sistem IT, atau program pelatihan.`
   );
 
   const directoryItems = [
-    ...(features.enableWebSolutions
+    ...(features.enableWebsiteService
       ? [
           {
             code: "01",
+            href: "/pembuatan-website",
+            title: "Jasa Pembuatan Website",
+            desc: "12 kategori website untuk sekolah, lembaga, UMKM & bisnis — konsultasi gratis via WA.",
+            badgeBg: "bg-[#0F172A] text-amber-300",
+            cardCls:
+              "border-amber-200 bg-amber-50/50 hover:border-[#0F172A] hover:bg-white",
+            arrowCls: "text-[#0F172A]",
+          },
+        ]
+      : []),
+    ...(features.enableWebSolutions
+      ? [
+          {
+            code: "02",
             href: "/solusi-it",
-            title: "Jasa Website & Sistem Informasi",
-            desc: "Company profile, aplikasi web custom, API & server deployment.",
+            title: "Sistem Informasi & Solusi IT",
+            desc: "Aplikasi web operasional custom, integrasi API/pembayaran & server deployment.",
             badgeBg: "bg-slate-900 text-white",
             cardCls:
               "border-slate-200 bg-slate-50/70 hover:border-slate-900 hover:bg-white",
@@ -129,7 +144,7 @@ export default async function HomePage() {
     ...(features.enableLmsServices
       ? [
           {
-            code: "02",
+            code: "03",
             href: "/lms",
             title: "Infrastruktur & Sewa LMS Moodle",
             desc: "LMS terisolasi untuk sekolah, kampus, dan pelatihan korporasi.",
@@ -145,7 +160,7 @@ export default async function HomePage() {
           {
             code: onlyToeflActive ? "01" : "03",
             href: "/toefl",
-            title: "TOEFL ITP® Prediction Test",
+            title: "TOEFL ITP Prediction Test",
             desc: toeflPricing.hasPromo
               ? `Promo ${toeflPricing.promoTheme || ""} (-${toeflPricing.discountPct}%) · Jadi ${formatRupiah(toeflPricing.finalPrice)} (normal ${formatRupiah(toeflPrice)}) · 2x kesempatan tes.`
               : `Biaya ${formatRupiah(toeflPrice)} · 2x kesempatan tes + sertifikat PDF terverifikasi.`,
@@ -161,7 +176,7 @@ export default async function HomePage() {
           {
             code: "04",
             href: "/kursus-excel",
-            title: "Kursus Excel Tes Kerja",
+            title: "Kursus Excel untuk Tes Kerja",
             desc: excelPricing.hasPromo
               ? `Promo ${excelPricing.promoTheme || ""} (-${excelPricing.discountPct}%) · Jadi ${formatRupiah(excelPricing.finalPrice)} (normal ${formatRupiah(excelPrice)}) · Akses seumur hidup.`
               : `Biaya ${formatRupiah(excelPrice)} · Akses seumur hidup, 6 file .xlsx & sertifikat terverifikasi.`,
@@ -241,12 +256,21 @@ export default async function HomePage() {
               )}
 
               <div className="mt-7 flex flex-wrap items-center gap-3">
+                {features.enableWebsiteService && (
+                  <Link
+                    href="/pembuatan-website"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#0F172A] px-5 py-3 text-sm font-semibold text-amber-300 shadow-sm transition hover:bg-slate-800"
+                  >
+                    <Globe className="h-4 w-4" />
+                    Jasa Pembuatan Website
+                  </Link>
+                )}
                 {features.enableWebSolutions && (
                   <Link
                     href="/solusi-it"
                     className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-slate-800"
                   >
-                    Konsultasi Web &amp; Sistem
+                    Konsultasi Sistem IT
                     <ArrowRight className="h-4 w-4" />
                   </Link>
                 )}
@@ -257,7 +281,7 @@ export default async function HomePage() {
                       className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-700 sm:w-auto"
                     >
                       <Award className="h-4 w-4" />
-                      Daftar TOEFL Prediction ({formatRupiah(toeflPricing.finalPrice)})
+                      TOEFL ITP Prediction Test ({formatRupiah(toeflPricing.finalPrice)})
                     </Link>
                     <Link
                       href="/toefl?pack=quick-sim#paket-ujian"
@@ -464,7 +488,7 @@ export default async function HomePage() {
 
       <TechCapabilityMarquee onlyToefl={onlyToeflActive} />
 
-      {/* 2. Divisi 1 — Jasa Web & Sistem Informasi Custom */}
+      {/* 2B. Divisi 1 — Sistem Informasi & Solusi IT Custom */}
       {features.enableWebSolutions && (
         <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -473,12 +497,11 @@ export default async function HomePage() {
                 Engineering &amp; IT Solutions
               </span>
               <h2 className="mt-2 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                Jasa Pembuatan Website &amp; Sistem Informasi Custom
+                Sistem Informasi, Integrasi API &amp; Solusi IT Custom
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">
-                Kami membantu bisnis, startup, dan institusi membangun perangkat
-                lunak yang aman, cepat, dan siap scale-up tanpa ketergantungan
-                template kaku.
+                Kami membantu bisnis, startup, dan institusi membangun aplikasi
+                operasional custom yang aman, cepat, dan siap scale-up.
               </p>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -645,9 +668,10 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* 4. TOEFL Prediction, Kursus Excel & Kelas Online */}
+      {/* 4. TOEFL Prediction, Kursus Excel, Pembuatan Website & Kelas Online */}
       {(features.enableToefl ||
         features.enableExcelCourse ||
+        features.enableWebsiteService ||
         features.enableOnlineClasses) && (
         <section className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
           {features.enableToefl && (
@@ -723,7 +747,7 @@ export default async function HomePage() {
                     Excel for Work &amp; Job Test Preparation
                   </div>
                   <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-                    Kursus Excel untuk Tes Kerja &amp; Kantoran — {businessName}
+                    Kursus Excel untuk Tes Kerja — {businessName}
                   </h2>
                   <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-200">
                     Siap menghadapi tes praktik Excel Admin, HR, dan Finance.
@@ -760,6 +784,68 @@ export default async function HomePage() {
                   >
                     Masuk Portal Materi Peserta
                   </Link>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {features.enableWebsiteService && (
+            <div
+              className={`${
+                features.enableToefl || features.enableExcelCourse ? "mt-8" : ""
+              } overflow-hidden rounded-3xl border border-amber-200 bg-gradient-to-br from-[#0F172A] via-[#132247] to-[#0F172A] p-6 text-white shadow-lg sm:p-10`}
+            >
+              <div className="grid items-center gap-8 lg:grid-cols-12">
+                <div className="lg:col-span-8">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-amber-400/35 bg-amber-400/15 px-3 py-1 text-xs font-semibold text-amber-300">
+                    <Globe className="h-3.5 w-3.5" />
+                    Layanan Baru DigiLearn · Web Development
+                  </div>
+                  <h2 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
+                    Jasa Pembuatan Website Sekolah, Lembaga &amp; Bisnis — {businessName}
+                  </h2>
+                  <p className="mt-2 max-w-2xl text-sm leading-relaxed text-slate-200">
+                    Dibangun langsung oleh tim yang mengembangkan{" "}
+                    <strong>digilearn.id</strong>. Tersedia 12 kategori mulai
+                    Landing Page Promosi, Company Profile, Website Sekolah, LMS,
+                    UMKM, Toko Online, hingga Klinik — didampingi hingga website
+                    online.
+                  </p>
+                  <div className="mt-5 flex flex-wrap items-center gap-3 text-xs text-slate-200">
+                    <span className="rounded-lg border border-amber-400/35 bg-amber-400/15 px-3 py-1.5 font-bold text-amber-200">
+                      Penawaran via Konsultasi Admin
+                    </span>
+                    <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
+                      12 Pilihan Kategori · Mobile-First
+                    </span>
+                    <span className="rounded-lg border border-white/15 bg-white/5 px-3 py-1.5">
+                      Portofolio Nyata: digilearn.id
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex flex-col gap-3 lg:col-span-4 lg:items-end">
+                  <Link
+                    href="/pembuatan-website"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-400 px-5 py-3 text-sm font-bold text-slate-950 transition hover:bg-amber-300 lg:w-auto"
+                  >
+                    <Globe className="h-4 w-4" />
+                    Lihat Jasa Pembuatan Website
+                  </Link>
+                  <a
+                    href={buildWhatsAppUrl(
+                      whatsappNumber && whatsappNumber !== "6280000000000"
+                        ? whatsappNumber
+                        : "6281291284040",
+                      `Halo Admin ${businessName} (0812-9128-4040), saya ingin konsultasi gratis layanan Jasa Pembuatan Website.`
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-white/20 lg:w-auto"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    Konsultasi Gratis via WhatsApp
+                  </a>
                 </div>
               </div>
             </div>

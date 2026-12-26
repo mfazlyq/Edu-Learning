@@ -26,6 +26,11 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
   const rawNavItems = [
     { href: "/", label: "Beranda", enabled: true },
     { href: "/kategori", label: "Kategori", enabled: true },
+    {
+      href: "/pembuatan-website",
+      label: "Jasa Pembuatan Website",
+      enabled: features.enableWebsiteService,
+    },
     { href: "/cek-sertifikat", label: "Cek Sertifikat", enabled: true },
     { href: "/cek-pendaftaran", label: "Cek Status", enabled: true },
   ];
@@ -33,18 +38,23 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
   const categoryQuickItems = [
     {
       href: "/toefl",
-      label: "TOEFL Prediction + E-Book",
+      label: "TOEFL ITP Prediction Test",
       enabled: features.enableToefl,
     },
     {
       href: "/kursus-excel",
-      label: "Kursus Excel Tes Kerja",
+      label: "Kursus Excel untuk Tes Kerja",
       enabled: features.enableExcelCourse,
     },
     {
-      href: "/kelas",
-      label: "Kelas Online",
-      enabled: features.enableOnlineClasses,
+      href: "/pembuatan-website",
+      label: "Jasa Pembuatan Website",
+      enabled: features.enableWebsiteService,
+    },
+    {
+      href: "/solusi-it",
+      label: "Sistem Informasi & IT",
+      enabled: features.enableWebSolutions,
     },
     {
       href: "/lms",
@@ -52,9 +62,9 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
       enabled: features.enableLmsServices,
     },
     {
-      href: "/solusi-it",
-      label: "Web & Sistem IT",
-      enabled: features.enableWebSolutions,
+      href: "/kelas",
+      label: "Kelas Online",
+      enabled: features.enableOnlineClasses,
     },
   ].filter((item) => item.enabled || isAdmin);
 
@@ -113,6 +123,7 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
                     pathname.startsWith("/kursus-excel") ||
                     pathname.startsWith("/kelas") ||
                     pathname.startsWith("/lms") ||
+                    pathname.startsWith("/pembuatan-website") ||
                     pathname.startsWith("/solusi-it")
                   : pathname.startsWith(item.href);
 
@@ -137,7 +148,7 @@ export default function Navbar({ businessName, features, user }: NavbarProps) {
                         href="/kategori"
                         className="block rounded-xl px-3 py-2 text-xs font-bold text-brand-700 hover:bg-brand-50"
                       >
-                        Semua Kategori &amp; Course &rarr;
+                        Program &amp; Layanan &rarr;
                       </Link>
                       <div className="my-1 border-t border-slate-100" />
                       {categoryQuickItems.map((sub) => (
